@@ -1,0 +1,105 @@
+package routes
+
+import (
+	"github.com/labstack/echo/v4"
+
+	"code-learning-platform/internal/config"
+	"code-learning-platform/internal/delivery/http/handlers"
+	"code-learning-platform/internal/delivery/http/middleware"
+	"code-learning-platform/internal/pkg/database"
+	"code-learning-platform/internal/pkg/jwt"
+	"code-learning-platform/internal/pkg/logger"
+	"code-learning-platform/internal/repository/postgres"
+	"code-learning-platform/internal/usecase/assignment"
+	"code-learning-platform/internal/usecase/auth"
+	"code-learning-platform/internal/usecase/course"
+	"code-learning-platform/internal/usecase/lesson"
+	"code-learning-platform/internal/usecase/module"
+)
+
+func SetupRoutes(e *echo.Echo, db *database.Database, redis *database.RedisClient, cfg *config.Config, log *logger.Logger) {
+	// Initialize services
+	jwtService := jwt.NewJWTService(cfg.JWTSecret, cfg.JWTExpiration, cfg.JWTRefreshExpiration)
+
+	// Initialize repositories
+	userRepo := postgres.NewUserRepository(db.GormDB)
+	courseRepo := postgres.NewCourseRepository(db.GormDB)
+
+	// Initialize usecases
+	authUsecase := auth.NewAuthUsecase(userRepo, jwtService, log)
+	courseUsecase := course.NewCourseUsecase(courseRepo, userRepo, log)
+
+	// Initialize handlers
+	authHandler := handlers.NewAuthHandler(authUsecase, log)
+	courseHandler := handlers.NewCourseHandler(courseUsecase, log)
+
+	// Initialize middleware
+	authMiddleware := middleware.NewAuthMiddleware(jwtService)
+
+	// API v1 group
+	api := e.Group("/api")
+
+	// Public routes
+	authGroup := api.Group("/auth")
+	authGroup.POST("/register", authHandler.Register)
+	authGroup.POST("/login", authHandler.Login)
+	authGroup.POST("/refresh", authHandler.Refresh)
+
+	// Protected routes (require authentication)
+	protected := api.Group("")
+	protected.Use(authMiddleware.Authenticate)
+
+	// Course routes
+	courses := protected.Group("/courses")
+	courses.POST("", courseHandler.CreateCourse, authMiddleware.RequireTeacher)
+	courses.GET("/my", courseHandler.GetMyCourses)
+	courses.GET("/:id", courseHandler.GetCourse)
+	courses.PUT("/:id", courseHandler.UpdateCourse, authMiddleware.RequireTeacher)
+	courses.DELETE("/:id", courseHandler.DeleteCourse, authMiddleware.RequireTeacher)
+	courses.GET("/:id/students", courseHandler.GetEnrolledStudents, authMiddleware.RequireTeacher)
+
+	// Student specific routes
+	student := protected.Group("/student")
+	student.POST("/courses/:code/join", courseHandler.JoinCourse, authMiddleware.RequireStudent)
+
+	// Initialize new repositories
+	moduleRepo := postgres.NewModuleRepository(db.GormDB)
+	lessonRepo := postgres.NewLessonRepository(db.GormDB)
+	assignmentRepo := postgres.NewAssignmentRepository(db.GormDB)
+
+	// Initialize new usecases
+	moduleUsecase := module.NewModuleUsecase(moduleRepo, courseRepo, log)
+	lessonUsecase := lesson.NewLessonUsecase(lessonRepo, moduleRepo, courseRepo, log)
+	assignmentUsecase := assignment.NewAssignmentUsecase(assignmentRepo, lessonRepo, courseRepo, log)
+
+	// Initialize new handlers
+	moduleHandler := handlers.NewModuleHandler(moduleUsecase, log)
+	lessonHandler := handlers.NewLessonHandler(lessonUsecase, log)
+	assignmentHandler := handlers.NewAssignmentHandler(assignmentUsecase, log)
+
+	// Добавьте новые маршруты в protected группе:
+
+	// Module routes (teacher only)
+	modules := protected.Group("/modules")
+	modules.POST("/", moduleHandler.CreateModule, authMiddleware.RequireTeacher)
+	modules.PUT("/:id", moduleHandler.UpdateModule, authMiddleware.RequireTeacher)
+	modules.DELETE("/:id", moduleHandler.DeleteModule, authMiddleware.RequireTeacher)
+
+	// Lesson routes
+	lessons := protected.Group("/lessons")
+	lessons.POST("/", lessonHandler.CreateLesson, authMiddleware.RequireTeacher)
+	lessons.PUT("/:id", lessonHandler.UpdateLesson, authMiddleware.RequireTeacher)
+	lessons.DELETE("/:id", lessonHandler.DeleteLesson, authMiddleware.RequireTeacher)
+
+	// Assignment routes
+	assignments := protected.Group("/assignments")
+	assignments.POST("/", assignmentHandler.CreateAssignment, authMiddleware.RequireTeacher)
+	assignments.GET("/:id", assignmentHandler.GetAssignment)
+	assignments.PUT("/:id", assignmentHandler.UpdateAssignment, authMiddleware.RequireTeacher)
+	assignments.DELETE("/:id", assignmentHandler.DeleteAssignment, authMiddleware.RequireTeacher)
+	assignments.POST("/:id/files", assignmentHandler.AddFile, authMiddleware.RequireTeacher)
+
+	// Public routes for getting content
+	api.GET("/courses/:course_id/modules", moduleHandler.GetModules)
+	api.GET("/modules/:module_id/lessons", lessonHandler.GetLessons)
+}
