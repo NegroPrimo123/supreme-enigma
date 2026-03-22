@@ -15,19 +15,30 @@ const languageModes = {
     go: 'go'
 };
 
+// ============ NOTIFICATION ============
+function showToast(message, type = 'success') {
+    const toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.className = `toast ${type}`;
+    toast.style.display = 'block';
+    setTimeout(() => {
+        toast.style.display = 'none';
+    }, 3000);
+}
+
 // ============ AUTHENTICATION ============
 function showLoginForm() {
-    document.getElementById('loginForm').style.display = 'block';
-    document.getElementById('registerForm').style.display = 'none';
-    document.getElementById('authForms').style.display = 'flex';
-    document.getElementById('dashboard').style.display = 'none';
+    document.getElementById('loginCard').style.display = 'block';
+    document.getElementById('registerCard').style.display = 'none';
+    document.getElementById('authContainer').style.display = 'flex';
+    document.getElementById('dashboardContainer').style.display = 'none';
 }
 
 function showRegisterForm() {
-    document.getElementById('loginForm').style.display = 'none';
-    document.getElementById('registerForm').style.display = 'block';
-    document.getElementById('authForms').style.display = 'flex';
-    document.getElementById('dashboard').style.display = 'none';
+    document.getElementById('loginCard').style.display = 'none';
+    document.getElementById('registerCard').style.display = 'block';
+    document.getElementById('authContainer').style.display = 'flex';
+    document.getElementById('dashboardContainer').style.display = 'none';
 }
 
 async function login(event) {
@@ -43,7 +54,10 @@ async function login(event) {
             body: JSON.stringify({ email, password })
         });
         
-        if (!response.ok) throw new Error('Login failed');
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || 'Login failed');
+        }
         
         const data = await response.json();
         currentUser = data.user;
@@ -52,9 +66,10 @@ async function login(event) {
         localStorage.setItem('token', currentToken);
         localStorage.setItem('user', JSON.stringify(currentUser));
         
+        showToast(`Добро пожаловать, ${currentUser.full_name}!`, 'success');
         showDashboard();
     } catch (error) {
-        alert('Ошибка входа: ' + error.message);
+        showToast(error.message, 'error');
     }
 }
 
@@ -73,7 +88,10 @@ async function register(event) {
             body: JSON.stringify({ email, password, full_name, role })
         });
         
-        if (!response.ok) throw new Error('Registration failed');
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || 'Registration failed');
+        }
         
         const data = await response.json();
         currentUser = data.user;
@@ -82,9 +100,10 @@ async function register(event) {
         localStorage.setItem('token', currentToken);
         localStorage.setItem('user', JSON.stringify(currentUser));
         
+        showToast('Регистрация успешна!', 'success');
         showDashboard();
     } catch (error) {
-        alert('Ошибка регистрации: ' + error.message);
+        showToast(error.message, 'error');
     }
 }
 
@@ -95,31 +114,35 @@ function logout() {
     localStorage.removeItem('user');
     
     document.getElementById('authButtons').style.display = 'flex';
-    document.getElementById('userInfo').style.display = 'none';
-    document.getElementById('authForms').style.display = 'flex';
-    document.getElementById('dashboard').style.display = 'none';
+    document.getElementById('userProfile').style.display = 'none';
+    document.getElementById('authContainer').style.display = 'flex';
+    document.getElementById('dashboardContainer').style.display = 'none';
     
+    showToast('Вы вышли из системы', 'success');
     showLoginForm();
 }
 
 function showDashboard() {
-    document.getElementById('authForms').style.display = 'none';
-    document.getElementById('dashboard').style.display = 'block';
+    document.getElementById('authContainer').style.display = 'none';
+    document.getElementById('dashboardContainer').style.display = 'block';
     document.getElementById('authButtons').style.display = 'none';
-    document.getElementById('userInfo').style.display = 'flex';
+    document.getElementById('userProfile').style.display = 'flex';
     
-    document.getElementById('userName').textContent = currentUser.full_name;
-    const roleSpan = document.getElementById('userRole');
-    roleSpan.textContent = currentUser.role === 'teacher' ? '👨‍🏫 Преподаватель' : '🎓 Студент';
-    roleSpan.setAttribute('data-role', currentUser.role);
+    const userName = document.getElementById('userName');
+    const userRoleBadge = document.getElementById('userRoleBadge');
+    const userAvatar = document.getElementById('userAvatar');
+    
+    userName.textContent = currentUser.full_name;
+    userRoleBadge.textContent = currentUser.role === 'teacher' ? '👨‍🏫 Преподаватель' : '🎓 Студент';
+    userAvatar.textContent = currentUser.full_name.charAt(0).toUpperCase();
     
     if (currentUser.role === 'teacher') {
-        document.getElementById('teacherDashboard').style.display = 'block';
-        document.getElementById('studentDashboard').style.display = 'none';
+        document.getElementById('teacherView').style.display = 'block';
+        document.getElementById('studentView').style.display = 'none';
         loadTeacherCourses();
     } else {
-        document.getElementById('teacherDashboard').style.display = 'none';
-        document.getElementById('studentDashboard').style.display = 'block';
+        document.getElementById('teacherView').style.display = 'none';
+        document.getElementById('studentView').style.display = 'block';
         loadStudentCourses();
     }
 }
@@ -136,16 +159,22 @@ async function loadTeacherCourses() {
         const courses = await response.json();
         displayTeacherCourses(courses);
     } catch (error) {
-        console.error('Error loading courses:', error);
-        document.getElementById('teacherCourses').innerHTML = '<div class="loading">Ошибка загрузки курсов</div>';
+        showToast('Ошибка загрузки курсов', 'error');
     }
 }
 
 function displayTeacherCourses(courses) {
-    const container = document.getElementById('teacherCourses');
+    const container = document.getElementById('teacherCoursesGrid');
     
     if (courses.length === 0) {
-        container.innerHTML = '<div class="loading">📭 У вас пока нет курсов. Создайте первый!</div>';
+        container.innerHTML = `
+            <div class="empty-state" style="text-align: center; padding: 3rem;">
+                <div style="font-size: 4rem; margin-bottom: 1rem;">📚</div>
+                <h3>У вас пока нет курсов</h3>
+                <p style="color: #666; margin-bottom: 1.5rem;">Создайте свой первый курс и начните обучать студентов!</p>
+                <button class="btn btn-primary" onclick="showCreateCourseForm()">➕ Создать курс</button>
+            </div>
+        `;
         return;
     }
     
@@ -153,21 +182,23 @@ function displayTeacherCourses(courses) {
         <div class="course-card">
             <h3>${escapeHtml(course.title)}</h3>
             <p>${escapeHtml(course.description || 'Нет описания')}</p>
-            <div class="course-code">🔑 Код: ${course.code}</div>
+            <div class="course-code">🔑 Код курса: ${course.code}</div>
             <div class="course-meta">
                 <span>📅 ${new Date(course.created_at).toLocaleDateString()}</span>
-                <button class="btn btn-sm btn-primary" onclick="manageCourse('${course.id}')">Управление</button>
+                <button class="btn btn-primary btn-sm" onclick="manageCourse('${course.id}')">⚙️ Управление</button>
             </div>
         </div>
     `).join('');
 }
 
 function showCreateCourseForm() {
-    document.getElementById('createCourseForm').style.display = 'block';
+    document.getElementById('createCoursePanel').style.display = 'block';
 }
 
 function hideCreateCourseForm() {
-    document.getElementById('createCourseForm').style.display = 'none';
+    document.getElementById('createCoursePanel').style.display = 'none';
+    document.getElementById('courseTitle').value = '';
+    document.getElementById('courseDescription').value = '';
 }
 
 async function createCourse(event) {
@@ -188,14 +219,11 @@ async function createCourse(event) {
         
         if (!response.ok) throw new Error('Failed to create course');
         
-        alert('✅ Курс успешно создан!');
+        showToast('✅ Курс успешно создан!', 'success');
         hideCreateCourseForm();
         loadTeacherCourses();
-        
-        document.getElementById('courseTitle').value = '';
-        document.getElementById('courseDescription').value = '';
     } catch (error) {
-        alert('Ошибка создания курса: ' + error.message);
+        showToast('❌ Ошибка создания курса', 'error');
     }
 }
 
@@ -218,37 +246,39 @@ async function manageCourse(courseId) {
         const modules = modulesResponse.ok ? await modulesResponse.json() : [];
         
         let content = `
-            <div class="course-management">
-                <h3>${escapeHtml(course.title)}</h3>
-                <p>${escapeHtml(course.description || 'Нет описания')}</p>
-                <div class="course-code">🔑 Код курса: ${course.code}</div>
+            <div>
+                <h3 style="margin-bottom: 0.5rem;">📚 ${escapeHtml(course.title)}</h3>
+                <p style="color: #666; margin-bottom: 1rem;">${escapeHtml(course.description || 'Нет описания')}</p>
+                <div style="background: #f0f0f0; padding: 0.5rem 1rem; border-radius: 8px; display: inline-block; margin-bottom: 1.5rem;">
+                    🔑 Код курса: <strong>${course.code}</strong>
+                </div>
                 
-                <div class="section-header">
-                    <h4>📦 Модули</h4>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin: 1.5rem 0 1rem 0;">
+                    <h4>📦 Модули курса</h4>
                     <button class="btn btn-primary btn-sm" onclick="showCreateModuleForm()">+ Добавить модуль</button>
                 </div>
                 <div id="modulesList">
         `;
         
         if (modules.length === 0) {
-            content += '<div class="loading">Нет модулей. Создайте первый!</div>';
+            content += '<div style="text-align: center; padding: 2rem; color: #999;">Нет модулей. Создайте первый модуль!</div>';
         } else {
             for (const module of modules) {
                 content += `
-                    <div class="module-item">
-                        <div class="module-header">
-                            <strong>📘 ${escapeHtml(module.title)}</strong>
+                    <div style="background: #f8f9fa; border-radius: 12px; padding: 1rem; margin-bottom: 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <strong style="font-size: 1.1rem;">📘 ${escapeHtml(module.title)}</strong>
                             <div>
                                 <button class="btn btn-sm btn-outline" onclick="editModule('${module.id}')">✏️</button>
                                 <button class="btn btn-sm btn-danger" onclick="deleteModule('${module.id}')">🗑️</button>
                             </div>
                         </div>
-                        <p>${escapeHtml(module.description || '')}</p>
-                        <div class="section-header sub">
+                        <p style="color: #666; margin-bottom: 1rem;">${escapeHtml(module.description || '')}</p>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
                             <span>📖 Уроки</span>
                             <button class="btn btn-sm btn-outline" onclick="showCreateLessonForm('${module.id}')">+ Добавить урок</button>
                         </div>
-                        <div id="lessons-${module.id}">
+                        <div id="lessons-${module.id}" style="margin-top: 0.75rem;">
                 `;
                 
                 const lessonsResponse = await fetch(`${API_BASE_URL}/modules/${module.id}/lessons`, {
@@ -259,7 +289,7 @@ async function manageCourse(courseId) {
                     const lessons = await lessonsResponse.json();
                     for (const lesson of lessons) {
                         content += `
-                            <div class="lesson-item">
+                            <div style="background: white; padding: 0.75rem; margin: 0.5rem 0; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
                                 <span>📄 ${escapeHtml(lesson.title)}</span>
                                 <div>
                                     <button class="btn btn-sm btn-outline" onclick="editLesson('${lesson.id}')">✏️</button>
@@ -282,7 +312,7 @@ async function manageCourse(courseId) {
         document.getElementById('courseModal').style.display = 'flex';
         
     } catch (error) {
-        alert('Ошибка загрузки курса');
+        showToast('Ошибка загрузки курса', 'error');
     }
 }
 
@@ -291,20 +321,20 @@ async function showCreateModuleForm() {
     const content = `
         <h3>➕ Создание модуля</h3>
         <form onsubmit="createModule(event)">
-            <div class="form-group">
+            <div class="input-group">
                 <label>Название модуля</label>
-                <input type="text" id="moduleTitle" required>
+                <input type="text" id="moduleTitle" placeholder="Например: Введение в Python" required>
             </div>
-            <div class="form-group">
+            <div class="input-group">
                 <label>Описание</label>
-                <textarea id="moduleDescription" rows="3"></textarea>
+                <textarea id="moduleDescription" rows="3" placeholder="Опишите, что будет в этом модуле..."></textarea>
             </div>
-            <div class="form-group">
-                <label>Порядок</label>
+            <div class="input-group">
+                <label>Порядок отображения</label>
                 <input type="number" id="moduleOrder" value="0">
             </div>
             <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Создать</button>
+                <button type="submit" class="btn btn-primary">Создать модуль</button>
                 <button type="button" class="btn btn-outline" onclick="closeModal()">Отмена</button>
             </div>
         </form>
@@ -333,11 +363,11 @@ async function createModule(event) {
         
         if (!response.ok) throw new Error('Failed to create module');
         
-        alert('✅ Модуль создан!');
+        showToast('✅ Модуль создан!', 'success');
         closeModal();
         manageCourse(currentCourseId);
     } catch (error) {
-        alert('Ошибка создания модуля: ' + error.message);
+        showToast('❌ Ошибка создания модуля', 'error');
     }
 }
 
@@ -354,16 +384,16 @@ async function editModule(moduleId) {
         const content = `
             <h3>✏️ Редактирование модуля</h3>
             <form onsubmit="updateModule(event, '${moduleId}')">
-                <div class="form-group">
+                <div class="input-group">
                     <label>Название модуля</label>
                     <input type="text" id="moduleTitle" value="${escapeHtml(module.title)}" required>
                 </div>
-                <div class="form-group">
+                <div class="input-group">
                     <label>Описание</label>
                     <textarea id="moduleDescription" rows="3">${escapeHtml(module.description || '')}</textarea>
                 </div>
-                <div class="form-group">
-                    <label>Порядок</label>
+                <div class="input-group">
+                    <label>Порядок отображения</label>
                     <input type="number" id="moduleOrder" value="${module.order_index}">
                 </div>
                 <div class="form-actions">
@@ -377,7 +407,7 @@ async function editModule(moduleId) {
         document.getElementById('modalBody').innerHTML = content;
         
     } catch (error) {
-        alert('Ошибка загрузки модуля');
+        showToast('Ошибка загрузки модуля', 'error');
     }
 }
 
@@ -400,11 +430,11 @@ async function updateModule(event, moduleId) {
         
         if (!response.ok) throw new Error('Failed to update module');
         
-        alert('✅ Модуль обновлён!');
+        showToast('✅ Модуль обновлён!', 'success');
         closeModal();
         manageCourse(currentCourseId);
     } catch (error) {
-        alert('Ошибка обновления модуля: ' + error.message);
+        showToast('❌ Ошибка обновления модуля', 'error');
     }
 }
 
@@ -419,10 +449,10 @@ async function deleteModule(moduleId) {
         
         if (!response.ok) throw new Error('Failed to delete module');
         
-        alert('🗑️ Модуль удалён');
+        showToast('🗑️ Модуль удалён', 'success');
         manageCourse(currentCourseId);
     } catch (error) {
-        alert('Ошибка удаления модуля: ' + error.message);
+        showToast('❌ Ошибка удаления модуля', 'error');
     }
 }
 
@@ -431,15 +461,15 @@ async function showCreateLessonForm(moduleId) {
     const content = `
         <h3>➕ Создание урока</h3>
         <form onsubmit="createLesson(event, '${moduleId}')">
-            <div class="form-group">
+            <div class="input-group">
                 <label>Название урока</label>
-                <input type="text" id="lessonTitle" required>
+                <input type="text" id="lessonTitle" placeholder="Например: Переменные и типы данных" required>
             </div>
-            <div class="form-group">
-                <label>Содержание</label>
+            <div class="input-group">
+                <label>Содержание урока</label>
                 <textarea id="lessonContent" rows="10" placeholder="Текст урока..."></textarea>
             </div>
-            <div class="form-group">
+            <div class="input-group">
                 <label>Тип контента</label>
                 <select id="lessonType">
                     <option value="text">📝 Текст</option>
@@ -447,12 +477,12 @@ async function showCreateLessonForm(moduleId) {
                     <option value="pdf">📄 PDF</option>
                 </select>
             </div>
-            <div class="form-group">
-                <label>Порядок</label>
+            <div class="input-group">
+                <label>Порядок отображения</label>
                 <input type="number" id="lessonOrder" value="0">
             </div>
             <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Создать</button>
+                <button type="submit" class="btn btn-primary">Создать урок</button>
                 <button type="button" class="btn btn-outline" onclick="closeModal()">Отмена</button>
             </div>
         </form>
@@ -482,11 +512,11 @@ async function createLesson(event, moduleId) {
         
         if (!response.ok) throw new Error('Failed to create lesson');
         
-        alert('✅ Урок создан!');
+        showToast('✅ Урок создан!', 'success');
         closeModal();
         manageCourse(currentCourseId);
     } catch (error) {
-        alert('Ошибка создания урока: ' + error.message);
+        showToast('❌ Ошибка создания урока', 'error');
     }
 }
 
@@ -503,15 +533,15 @@ async function editLesson(lessonId) {
         const content = `
             <h3>✏️ Редактирование урока</h3>
             <form onsubmit="updateLesson(event, '${lessonId}')">
-                <div class="form-group">
+                <div class="input-group">
                     <label>Название урока</label>
                     <input type="text" id="lessonTitle" value="${escapeHtml(lesson.title)}" required>
                 </div>
-                <div class="form-group">
-                    <label>Содержание</label>
+                <div class="input-group">
+                    <label>Содержание урока</label>
                     <textarea id="lessonContent" rows="10">${escapeHtml(lesson.content_text || '')}</textarea>
                 </div>
-                <div class="form-group">
+                <div class="input-group">
                     <label>Тип контента</label>
                     <select id="lessonType">
                         <option value="text" ${lesson.content_type === 'text' ? 'selected' : ''}>📝 Текст</option>
@@ -519,8 +549,8 @@ async function editLesson(lessonId) {
                         <option value="pdf" ${lesson.content_type === 'pdf' ? 'selected' : ''}>📄 PDF</option>
                     </select>
                 </div>
-                <div class="form-group">
-                    <label>Порядок</label>
+                <div class="input-group">
+                    <label>Порядок отображения</label>
                     <input type="number" id="lessonOrder" value="${lesson.order_index}">
                 </div>
                 <div class="form-actions">
@@ -534,7 +564,7 @@ async function editLesson(lessonId) {
         document.getElementById('modalBody').innerHTML = content;
         
     } catch (error) {
-        alert('Ошибка загрузки урока');
+        showToast('Ошибка загрузки урока', 'error');
     }
 }
 
@@ -558,11 +588,11 @@ async function updateLesson(event, lessonId) {
         
         if (!response.ok) throw new Error('Failed to update lesson');
         
-        alert('✅ Урок обновлён!');
+        showToast('✅ Урок обновлён!', 'success');
         closeModal();
         manageCourse(currentCourseId);
     } catch (error) {
-        alert('Ошибка обновления урока: ' + error.message);
+        showToast('❌ Ошибка обновления урока', 'error');
     }
 }
 
@@ -577,10 +607,10 @@ async function deleteLesson(lessonId) {
         
         if (!response.ok) throw new Error('Failed to delete lesson');
         
-        alert('🗑️ Урок удалён');
+        showToast('🗑️ Урок удалён', 'success');
         manageCourse(currentCourseId);
     } catch (error) {
-        alert('Ошибка удаления урока: ' + error.message);
+        showToast('❌ Ошибка удаления урока', 'error');
     }
 }
 
@@ -604,7 +634,7 @@ async function manageAssignments(lessonId) {
         let content = `
             <div>
                 <h3>📖 ${escapeHtml(lesson.title)}</h3>
-                <div class="section-header">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin: 1.5rem 0 1rem 0;">
                     <h4>📝 Задания</h4>
                     <button class="btn btn-primary btn-sm" onclick="showCreateAssignmentForm('${lessonId}')">+ Добавить задание</button>
                 </div>
@@ -612,19 +642,19 @@ async function manageAssignments(lessonId) {
         `;
         
         if (assignments.length === 0) {
-            content += '<div class="loading">Нет заданий. Создайте первое!</div>';
+            content += '<div style="text-align: center; padding: 2rem; color: #999;">Нет заданий. Создайте первое задание!</div>';
         } else {
             for (const assignment of assignments) {
                 content += `
-                    <div class="assignment-item">
-                        <div class="assignment-header">
-                            <strong>📝 ${escapeHtml(assignment.title)}</strong>
+                    <div style="background: white; border: 1px solid #e0e0e0; border-radius: 12px; padding: 1rem; margin-bottom: 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <strong style="font-size: 1.1rem;">📝 ${escapeHtml(assignment.title)}</strong>
                             <div>
                                 <button class="btn btn-sm btn-outline" onclick="editAssignment('${assignment.id}')">✏️</button>
                                 <button class="btn btn-sm btn-danger" onclick="deleteAssignment('${assignment.id}')">🗑️</button>
                             </div>
                         </div>
-                        <p>${escapeHtml(assignment.description)}</p>
+                        <p style="color: #666; margin-bottom: 0.5rem;">${escapeHtml(assignment.description)}</p>
                         <p><strong>Язык:</strong> ${assignment.language} | <strong>Макс. балл:</strong> ${assignment.max_score}</p>
                     </div>
                 `;
@@ -638,7 +668,7 @@ async function manageAssignments(lessonId) {
         document.getElementById('courseModal').style.display = 'flex';
         
     } catch (error) {
-        alert('Ошибка загрузки заданий');
+        showToast('Ошибка загрузки заданий', 'error');
     }
 }
 
@@ -646,15 +676,15 @@ async function showCreateAssignmentForm(lessonId) {
     const content = `
         <h3>➕ Создание задания</h3>
         <form onsubmit="createAssignment(event, '${lessonId}')">
-            <div class="form-group">
+            <div class="input-group">
                 <label>Название задания</label>
-                <input type="text" id="assignmentTitle" required>
+                <input type="text" id="assignmentTitle" placeholder="Например: Функция удвоения числа" required>
             </div>
-            <div class="form-group">
-                <label>Описание</label>
-                <textarea id="assignmentDescription" rows="3" required></textarea>
+            <div class="input-group">
+                <label>Описание задания</label>
+                <textarea id="assignmentDescription" rows="3" placeholder="Что нужно сделать..." required></textarea>
             </div>
-            <div class="form-group">
+            <div class="input-group">
                 <label>Язык программирования</label>
                 <select id="assignmentLanguage">
                     <option value="python">🐍 Python</option>
@@ -663,28 +693,28 @@ async function showCreateAssignmentForm(lessonId) {
                     <option value="go">🐹 Go</option>
                 </select>
             </div>
-            <div class="form-group">
-                <label>Тесты (JSON)</label>
+            <div class="input-group">
+                <label>Тесты (JSON формат)</label>
                 <textarea id="assignmentTests" rows="5" required>[
     {"input": "5", "expected": "10", "weight": 1},
     {"input": "10", "expected": "20", "weight": 1}
 ]</textarea>
-                <small>Формат: массив объектов с полями input, expected, weight</small>
+                <small style="color: #666;">Формат: массив объектов с полями input (входные данные), expected (ожидаемый результат), weight (вес теста)</small>
             </div>
-            <div class="form-group">
+            <div class="input-group">
                 <label>Максимальный балл</label>
                 <input type="number" id="assignmentMaxScore" value="100">
             </div>
-            <div class="form-group">
-                <label>Лимит времени (сек)</label>
+            <div class="input-group">
+                <label>Лимит времени (секунд)</label>
                 <input type="number" id="assignmentTimeLimit" value="5">
             </div>
-            <div class="form-group">
+            <div class="input-group">
                 <label>Лимит памяти (MB)</label>
                 <input type="number" id="assignmentMemoryLimit" value="256">
             </div>
             <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Создать</button>
+                <button type="submit" class="btn btn-primary">Создать задание</button>
                 <button type="button" class="btn btn-outline" onclick="closeModal()">Отмена</button>
             </div>
         </form>
@@ -717,11 +747,11 @@ async function createAssignment(event, lessonId) {
         
         if (!response.ok) throw new Error('Failed to create assignment');
         
-        alert('✅ Задание создано!');
+        showToast('✅ Задание создано!', 'success');
         closeModal();
         manageAssignments(lessonId);
     } catch (error) {
-        alert('Ошибка создания задания: ' + error.message);
+        showToast('❌ Ошибка создания задания', 'error');
     }
 }
 
@@ -738,15 +768,15 @@ async function editAssignment(assignmentId) {
         const content = `
             <h3>✏️ Редактирование задания</h3>
             <form onsubmit="updateAssignment(event, '${assignmentId}')">
-                <div class="form-group">
+                <div class="input-group">
                     <label>Название задания</label>
                     <input type="text" id="assignmentTitle" value="${escapeHtml(assignment.title)}" required>
                 </div>
-                <div class="form-group">
-                    <label>Описание</label>
+                <div class="input-group">
+                    <label>Описание задания</label>
                     <textarea id="assignmentDescription" rows="3" required>${escapeHtml(assignment.description)}</textarea>
                 </div>
-                <div class="form-group">
+                <div class="input-group">
                     <label>Язык программирования</label>
                     <select id="assignmentLanguage">
                         <option value="python" ${assignment.language === 'python' ? 'selected' : ''}>🐍 Python</option>
@@ -755,19 +785,19 @@ async function editAssignment(assignmentId) {
                         <option value="go" ${assignment.language === 'go' ? 'selected' : ''}>🐹 Go</option>
                     </select>
                 </div>
-                <div class="form-group">
-                    <label>Тесты (JSON)</label>
+                <div class="input-group">
+                    <label>Тесты (JSON формат)</label>
                     <textarea id="assignmentTests" rows="5" required>${assignment.tests_json}</textarea>
                 </div>
-                <div class="form-group">
+                <div class="input-group">
                     <label>Максимальный балл</label>
                     <input type="number" id="assignmentMaxScore" value="${assignment.max_score}">
                 </div>
-                <div class="form-group">
-                    <label>Лимит времени (сек)</label>
+                <div class="input-group">
+                    <label>Лимит времени (секунд)</label>
                     <input type="number" id="assignmentTimeLimit" value="${assignment.time_limit}">
                 </div>
-                <div class="form-group">
+                <div class="input-group">
                     <label>Лимит памяти (MB)</label>
                     <input type="number" id="assignmentMemoryLimit" value="${assignment.memory_limit}">
                 </div>
@@ -782,7 +812,7 @@ async function editAssignment(assignmentId) {
         document.getElementById('modalBody').innerHTML = content;
         
     } catch (error) {
-        alert('Ошибка загрузки задания');
+        showToast('Ошибка загрузки задания', 'error');
     }
 }
 
@@ -809,16 +839,16 @@ async function updateAssignment(event, assignmentId) {
         
         if (!response.ok) throw new Error('Failed to update assignment');
         
-        alert('✅ Задание обновлено!');
+        showToast('✅ Задание обновлено!', 'success');
         closeModal();
         
-        const assignment = await fetch(`${API_BASE_URL}/assignments/${assignmentId}`, {
+        const lessonResponse = await fetch(`${API_BASE_URL}/assignments/${assignmentId}`, {
             headers: { 'Authorization': `Bearer ${currentToken}` }
         });
-        const updated = await assignment.json();
+        const updated = await lessonResponse.json();
         manageAssignments(updated.lesson_id);
     } catch (error) {
-        alert('Ошибка обновления задания: ' + error.message);
+        showToast('❌ Ошибка обновления задания', 'error');
     }
 }
 
@@ -833,10 +863,10 @@ async function deleteAssignment(assignmentId) {
         
         if (!response.ok) throw new Error('Failed to delete assignment');
         
-        alert('🗑️ Задание удалено');
+        showToast('🗑️ Задание удалено', 'success');
         closeModal();
     } catch (error) {
-        alert('Ошибка удаления задания: ' + error.message);
+        showToast('❌ Ошибка удаления задания', 'error');
     }
 }
 
@@ -852,16 +882,22 @@ async function loadStudentCourses() {
         const courses = await response.json();
         displayStudentCourses(courses);
     } catch (error) {
-        console.error('Error loading courses:', error);
-        document.getElementById('studentCourses').innerHTML = '<div class="loading">Ошибка загрузки курсов</div>';
+        showToast('Ошибка загрузки курсов', 'error');
     }
 }
 
 function displayStudentCourses(courses) {
-    const container = document.getElementById('studentCourses');
+    const container = document.getElementById('studentCoursesGrid');
     
     if (courses.length === 0) {
-        container.innerHTML = '<div class="loading">📭 Вы пока не записаны ни на один курс. Используйте код курса для присоединения!</div>';
+        container.innerHTML = `
+            <div class="empty-state" style="text-align: center; padding: 3rem;">
+                <div style="font-size: 4rem; margin-bottom: 1rem;">📭</div>
+                <h3>Вы пока не записаны ни на один курс</h3>
+                <p style="color: #666; margin-bottom: 1.5rem;">Получите код курса у преподавателя и присоединяйтесь!</p>
+                <button class="btn btn-primary" onclick="showJoinCourseForm()">🔑 Присоединиться к курсу</button>
+            </div>
+        `;
         return;
     }
     
@@ -871,18 +907,19 @@ function displayStudentCourses(courses) {
             <p>${escapeHtml(course.description || 'Нет описания')}</p>
             <div class="course-meta">
                 <span>👨‍🏫 ${escapeHtml(course.teacher?.full_name || 'Unknown')}</span>
-                <span>📚 Модули</span>
+                <span>📚 Начать обучение →</span>
             </div>
         </div>
     `).join('');
 }
 
 function showJoinCourseForm() {
-    document.getElementById('joinCourseForm').style.display = 'block';
+    document.getElementById('joinCoursePanel').style.display = 'block';
 }
 
 function hideJoinCourseForm() {
-    document.getElementById('joinCourseForm').style.display = 'none';
+    document.getElementById('joinCoursePanel').style.display = 'none';
+    document.getElementById('courseCode').value = '';
 }
 
 async function joinCourse(event) {
@@ -896,15 +933,16 @@ async function joinCourse(event) {
             headers: { 'Authorization': `Bearer ${currentToken}` }
         });
         
-        if (!response.ok) throw new Error('Failed to join course');
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || 'Failed to join course');
+        }
         
-        alert('✅ Вы успешно присоединились к курсу!');
+        showToast('✅ Вы успешно присоединились к курсу!', 'success');
         hideJoinCourseForm();
         loadStudentCourses();
-        
-        document.getElementById('courseCode').value = '';
     } catch (error) {
-        alert('Ошибка присоединения: ' + error.message);
+        showToast(error.message, 'error');
     }
 }
 
@@ -925,17 +963,17 @@ async function viewCourse(courseId) {
         const modules = modulesResponse.ok ? await modulesResponse.json() : [];
         
         let content = `
-            <div class="course-view">
-                <h3>${escapeHtml(course.title)}</h3>
-                <p>${escapeHtml(course.description || 'Нет описания')}</p>
+            <div>
+                <h3 style="margin-bottom: 0.5rem;">📚 ${escapeHtml(course.title)}</h3>
+                <p style="color: #666; margin-bottom: 1.5rem;">${escapeHtml(course.description || 'Нет описания')}</p>
                 <div class="modules-list">
         `;
         
         for (const module of modules) {
             content += `
-                <div class="module-card">
-                    <h4>📦 ${escapeHtml(module.title)}</h4>
-                    <p>${escapeHtml(module.description || '')}</p>
+                <div style="background: #f8f9fa; border-radius: 12px; padding: 1rem; margin-bottom: 1rem;">
+                    <h4 style="margin-bottom: 0.5rem;">📦 ${escapeHtml(module.title)}</h4>
+                    <p style="color: #666; margin-bottom: 1rem;">${escapeHtml(module.description || '')}</p>
                     <div class="lessons-list">
             `;
             
@@ -947,7 +985,7 @@ async function viewCourse(courseId) {
                 const lessons = await lessonsResponse.json();
                 for (const lesson of lessons) {
                     content += `
-                        <div class="lesson-item" onclick="viewLesson('${lesson.id}')">
+                        <div style="background: white; padding: 0.75rem; margin: 0.5rem 0; border-radius: 8px; cursor: pointer;" onclick="viewLesson('${lesson.id}')">
                             📖 ${escapeHtml(lesson.title)}
                         </div>
                     `;
@@ -958,7 +996,7 @@ async function viewCourse(courseId) {
         }
         
         if (modules.length === 0) {
-            content += '<div class="loading">В этом курсе пока нет модулей</div>';
+            content += '<div style="text-align: center; padding: 2rem; color: #999;">В этом курсе пока нет модулей</div>';
         }
         
         content += `</div></div>`;
@@ -968,7 +1006,7 @@ async function viewCourse(courseId) {
         document.getElementById('courseModal').style.display = 'flex';
         
     } catch (error) {
-        alert('Ошибка загрузки курса');
+        showToast('Ошибка загрузки курса', 'error');
     }
 }
 
@@ -989,30 +1027,28 @@ async function viewLesson(lessonId) {
         const assignments = assignmentsResponse.ok ? await assignmentsResponse.json() : [];
         
         let content = `
-            <div class="lesson-view">
-                <h3>${escapeHtml(lesson.title)}</h3>
-                <div class="lesson-content">
+            <div>
+                <h3 style="margin-bottom: 0.5rem;">📖 ${escapeHtml(lesson.title)}</h3>
+                <div style="background: #f8f9fa; padding: 1rem; border-radius: 12px; margin-bottom: 1.5rem;">
                     <p>${escapeHtml(lesson.content_text || 'Нет содержания')}</p>
                 </div>
-                <div class="section-header">
-                    <h4>📝 Задания</h4>
-                </div>
+                <h4 style="margin-bottom: 1rem;">📝 Задания к уроку</h4>
                 <div class="assignments-list">
         `;
         
         for (const assignment of assignments) {
             content += `
-                <div class="assignment-card">
-                    <h4>${escapeHtml(assignment.title)}</h4>
-                    <p>${escapeHtml(assignment.description)}</p>
-                    <p><strong>Язык:</strong> ${assignment.language} | <strong>Макс. балл:</strong> ${assignment.max_score}</p>
-                    <button class="btn btn-primary btn-sm" onclick="openCodingInterface('${assignment.id}')">💻 Решать задание</button>
+                <div style="background: white; border: 1px solid #e0e0e0; border-radius: 12px; padding: 1rem; margin-bottom: 1rem;">
+                    <h4 style="margin-bottom: 0.5rem;">${escapeHtml(assignment.title)}</h4>
+                    <p style="color: #666; margin-bottom: 0.5rem;">${escapeHtml(assignment.description)}</p>
+                    <p style="margin-bottom: 1rem;"><strong>Язык:</strong> ${assignment.language} | <strong>Макс. балл:</strong> ${assignment.max_score}</p>
+                    <button class="btn btn-primary" onclick="openCodingInterface('${assignment.id}')">💻 Решать задание</button>
                 </div>
             `;
         }
         
         if (assignments.length === 0) {
-            content += '<div class="loading">В этом уроке пока нет заданий</div>';
+            content += '<div style="text-align: center; padding: 2rem; color: #999;">В этом уроке пока нет заданий</div>';
         }
         
         content += `</div></div>`;
@@ -1022,7 +1058,7 @@ async function viewLesson(lessonId) {
         document.getElementById('courseModal').style.display = 'flex';
         
     } catch (error) {
-        alert('Ошибка загрузки урока');
+        showToast('Ошибка загрузки урока', 'error');
     }
 }
 
@@ -1037,30 +1073,31 @@ async function openCodingInterface(assignmentId) {
         
         const assignment = await response.json();
         
-        // Get user's submissions for this assignment
         const submissionsResponse = await fetch(`${API_BASE_URL}/assignments/${assignmentId}/submissions/my`, {
             headers: { 'Authorization': `Bearer ${currentToken}` }
         });
         
         const submissions = submissionsResponse.ok ? await submissionsResponse.json() : [];
         
-        // Generate starter code based on language
         const starterCode = getStarterCode(assignment.language);
         
         const content = `
             <div class="coding-interface">
                 <div class="coding-sidebar">
-                    <div class="assignment-info">
-                        <h3>${escapeHtml(assignment.title)}</h3>
-                        <p><strong>📝 Описание:</strong> ${escapeHtml(assignment.description)}</p>
-                        <p><strong>🐍 Язык:</strong> ${assignment.language}</p>
-                        <p><strong>⏱️ Лимит времени:</strong> ${assignment.time_limit} сек</p>
-                        <p><strong>💾 Лимит памяти:</strong> ${assignment.memory_limit} MB</p>
-                        <p><strong>🎯 Макс. балл:</strong> ${assignment.max_score}</p>
+                    <div style="margin-bottom: 1.5rem;">
+                        <h3>📝 ${escapeHtml(assignment.title)}</h3>
+                        <p style="color: #666; margin-top: 0.5rem;">${escapeHtml(assignment.description)}</p>
                     </div>
-                    <div class="test-info">
+                    <div style="margin-bottom: 1.5rem;">
+                        <h4>⚙️ Параметры</h4>
+                        <p><strong>Язык:</strong> ${assignment.language}</p>
+                        <p><strong>Лимит времени:</strong> ${assignment.time_limit} сек</p>
+                        <p><strong>Лимит памяти:</strong> ${assignment.memory_limit} MB</p>
+                        <p><strong>Макс. балл:</strong> ${assignment.max_score}</p>
+                    </div>
+                    <div>
                         <h4>🧪 Тесты</h4>
-                        <pre id="testCasesPreview">Загрузка тестов...</pre>
+                        <pre id="testCasesPreview" style="background: white; padding: 0.75rem; border-radius: 8px; font-size: 0.875rem;">Загрузка...</pre>
                     </div>
                 </div>
                 <div class="coding-main">
@@ -1080,10 +1117,9 @@ async function openCodingInterface(assignmentId) {
         `;
         
         document.getElementById('codingTitle').textContent = `💻 ${assignment.title}`;
-        document.getElementById('codingContent').innerHTML = content;
+        document.getElementById('codingBody').innerHTML = content;
         document.getElementById('codingModal').style.display = 'flex';
         
-        // Initialize CodeMirror
         setTimeout(() => {
             codeEditor = CodeMirror.fromTextArea(document.getElementById('codeEditor'), {
                 lineNumbers: true,
@@ -1098,45 +1134,51 @@ async function openCodingInterface(assignmentId) {
             });
         }, 100);
         
-        // Load test cases preview
         loadTestCasesPreview(assignment.tests_json);
-        
-        // Load submissions
         loadSubmissionsList(assignmentId, submissions);
         
     } catch (error) {
-        alert('Ошибка загрузки задания: ' + error.message);
+        showToast('Ошибка загрузки задания', 'error');
     }
 }
 
 function getStarterCode(language) {
     const starters = {
         python: `def solve(input_data):
-    # Ваш код здесь
-    # input_data - входные данные (строка)
-    # Верните результат в виде строки
-    return str(int(input_data) * 2)  # Пример: удвоение числа`,
+    """
+    Напишите ваше решение здесь.
+    input_data - входные данные (строка)
+    Верните результат в виде строки
+    """
+    # Пример: удвоение числа
+    return str(int(input_data) * 2)`,
         
         javascript: `function solve(input) {
-    // Ваш код здесь
-    // input - входные данные (строка)
-    // Верните результат в виде строки
-    return String(parseInt(input) * 2); // Пример: удвоение числа
+    /**
+     * Напишите ваше решение здесь.
+     * input - входные данные (строка)
+     * Верните результат в виде строки
+     */
+    // Пример: удвоение числа
+    return String(parseInt(input) * 2);
 }`,
         
         java: `public class Solution {
+    /**
+     * Напишите ваше решение здесь.
+     * input - входные данные (строка)
+     * Верните результат в виде строки
+     */
     public static String solve(String input) {
-        // Ваш код здесь
-        // input - входные данные (строка)
-        // Верните результат в виде строки
-        return String.valueOf(Integer.parseInt(input) * 2); // Пример: удвоение числа
+        // Пример: удвоение числа
+        return String.valueOf(Integer.parseInt(input) * 2);
     }
 }`,
         
         go: `package main
 
 func solve(input string) string {
-    // Ваш код здесь
+    // Напишите ваше решение здесь.
     // input - входные данные (строка)
     // Верните результат в виде строки
     
@@ -1150,7 +1192,6 @@ func solve(input string) string {
     return string(rune(n*2 + '0'))
 }`
     };
-    
     return starters[language] || starters.python;
 }
 
@@ -1161,7 +1202,7 @@ async function loadTestCasesPreview(testsJson) {
         
         if (tests && tests.length > 0) {
             preview.innerHTML = tests.map((test, i) => 
-                `📌 Тест ${i + 1}:\n   Вход: ${test.input}\n   Ожидаемый вывод: ${test.expected}\n`
+                `📌 Тест ${i + 1}:\n   Вход: ${JSON.stringify(test.input)}\n   Ожидаемый вывод: ${JSON.stringify(test.expected)}\n`
             ).join('\n');
         } else {
             preview.innerHTML = 'Нет тестов для отображения';
@@ -1171,11 +1212,11 @@ async function loadTestCasesPreview(testsJson) {
     }
 }
 
-async function loadSubmissionsList(assignmentId, submissions) {
+function loadSubmissionsList(assignmentId, submissions) {
     const container = document.getElementById('submissionsList');
     
     if (!submissions || submissions.length === 0) {
-        container.innerHTML = '<h4>📋 Мои решения</h4><div class="loading">У вас пока нет решений</div>';
+        container.innerHTML = '<h4>📋 Мои решения</h4><div style="text-align: center; padding: 1rem; color: #999;">У вас пока нет решений</div>';
         return;
     }
     
@@ -1190,7 +1231,7 @@ async function loadSubmissionsList(assignmentId, submissions) {
             <div class="submission-status status-${sub.status}">
                 ${sub.status === 'completed' ? '✅ Проверено' : (sub.status === 'running' ? '⏳ Проверяется...' : '❌ Ошибка')}
             </div>
-            ${sub.result_json ? `<details><summary>📊 Детали тестов</summary><pre>${JSON.stringify(JSON.parse(sub.result_json), null, 2)}</pre></details>` : ''}
+            ${sub.result_json ? `<details><summary>📊 Детали тестов</summary><pre style="background: #1e1e1e; color: #d4d4d4; padding: 0.5rem; border-radius: 4px; margin-top: 0.5rem; overflow-x: auto;">${JSON.stringify(JSON.parse(sub.result_json), null, 2)}</pre></details>` : ''}
         </div>
     `).join('');
 }
@@ -1200,7 +1241,7 @@ async function runTestsFromCoding(assignmentId) {
     const resultsDiv = document.getElementById('testResults');
     
     if (!code.trim()) {
-        alert('Введите код для тестирования');
+        showToast('Введите код для тестирования', 'error');
         return;
     }
     
@@ -1225,7 +1266,7 @@ async function runTestsFromCoding(assignmentId) {
             resultsDiv.innerHTML = `
                 <div class="results-panel">
                     <h4>📊 Результаты тестов</h4>
-                    <div class="test-summary">
+                    <div class="test-summary" style="padding: 0.75rem; background: white; border-radius: 8px; margin-bottom: 1rem;">
                         <strong>Пройдено:</strong> ${result.passed_tests}/${result.total_tests}
                         <strong style="margin-left: 20px;">Оценка:</strong> ${result.score}
                     </div>
@@ -1239,13 +1280,15 @@ async function runTestsFromCoding(assignmentId) {
                     `).join('')}
                 </div>
             `;
+            showToast(`✅ Тесты завершены. Результат: ${result.passed_tests}/${result.total_tests}`, 'success');
         } else {
             resultsDiv.innerHTML = `
                 <div class="results-panel" style="background: #ffebee;">
                     <h4>❌ Ошибка выполнения</h4>
-                    <pre>${result.output || result.errors?.join('\n')}</pre>
+                    <pre style="background: white; padding: 0.5rem; border-radius: 4px; overflow-x: auto;">${result.output || result.errors?.join('\n')}</pre>
                 </div>
             `;
+            showToast('❌ Ошибка выполнения кода', 'error');
         }
     } catch (error) {
         resultsDiv.innerHTML = `
@@ -1254,6 +1297,7 @@ async function runTestsFromCoding(assignmentId) {
                 <p>${error.message}</p>
             </div>
         `;
+        showToast(error.message, 'error');
     }
 }
 
@@ -1261,7 +1305,7 @@ async function submitSolutionFromCoding(assignmentId) {
     const code = codeEditor.getValue();
     
     if (!code.trim()) {
-        alert('Введите код для отправки');
+        showToast('Введите код для отправки', 'error');
         return;
     }
     
@@ -1278,15 +1322,14 @@ async function submitSolutionFromCoding(assignmentId) {
         if (!response.ok) throw new Error('Failed to submit');
         
         const submission = await response.json();
-        alert(`✅ Решение отправлено! ID: ${submission.id}\nОжидайте проверки...`);
+        showToast(`✅ Решение отправлено! ID: ${submission.id}`, 'success');
         
-        // Refresh submissions after 3 seconds
         setTimeout(() => {
             refreshSubmissions(assignmentId);
         }, 3000);
         
     } catch (error) {
-        alert('Ошибка отправки решения: ' + error.message);
+        showToast('❌ Ошибка отправки решения', 'error');
     }
 }
 
@@ -1300,10 +1343,9 @@ async function refreshSubmissions(assignmentId) {
             const submissions = await response.json();
             loadSubmissionsList(assignmentId, submissions);
             
-            // Check if any submission is completed and show result
             const completed = submissions.find(s => s.status === 'completed');
             if (completed) {
-                alert(`🎉 Решение проверено! Оценка: ${completed.score}`);
+                showToast(`🎉 Решение проверено! Оценка: ${completed.score}`, 'success');
             }
         }
     } catch (error) {

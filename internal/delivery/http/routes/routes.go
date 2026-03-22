@@ -142,6 +142,17 @@ func SetupRoutes(e *echo.Echo, db *database.Database, redis *database.RedisClien
 	// Student assignment list
 	studentGroup.GET("/assignments", submissionHandler.GetMySubmissions, authMiddleware.RequireStudent)
 
+	lessons.GET("/:id", lessonHandler.GetLesson, authMiddleware.Authenticate)
+
+	// Get single module
+	modules.GET("/:id", moduleHandler.GetModule, authMiddleware.Authenticate)
+
+	// Get assignments by lesson
+	api.GET("/assignments/lesson/:lesson_id", assignmentHandler.GetAssignmentsByLesson, authMiddleware.Authenticate)
+
+	// Get student submissions for assignment
+	assignments.GET("/:id/submissions/my", submissionHandler.GetMySubmissionsForAssignment, authMiddleware.RequireStudent)
+
 	// Health check
 	api.GET("/health", func(c echo.Context) error {
 		return c.JSON(200, map[string]string{

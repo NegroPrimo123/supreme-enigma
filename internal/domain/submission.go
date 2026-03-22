@@ -113,6 +113,7 @@ type SubmissionUsecase interface {
 	GetSubmission(id uuid.UUID, userID uuid.UUID, role UserRole) (*Submission, error)
 	GetAssignmentSubmissions(assignmentID uuid.UUID, teacherID uuid.UUID) ([]*Submission, error)
 	GetStudentSubmissions(studentID uuid.UUID) ([]*Submission, error)
+	GetStudentSubmissionsForAssignment(assignmentID uuid.UUID, studentID uuid.UUID) ([]*Submission, error)
 	GradeSubmission(submissionID uuid.UUID, teacherID uuid.UUID, grade int, comment string) (*Grade, error)
 	RunTests(assignmentID uuid.UUID, code string, userID uuid.UUID, role UserRole) (*SubmissionResult, error)
 }

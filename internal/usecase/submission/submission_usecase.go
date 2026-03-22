@@ -374,3 +374,21 @@ func (u *SubmissionUsecase) RunTests(assignmentID uuid.UUID, code string, userID
 
 	return result, nil
 }
+
+func (u *SubmissionUsecase) GetStudentSubmissionsForAssignment(assignmentID uuid.UUID, studentID uuid.UUID) ([]*domain.Submission, error) {
+	// Check if student has access to this assignment
+	assignment, err := u.assignmentRepo.GetByID(assignmentID)
+	if err != nil {
+		return nil, err
+	}
+
+	enrolled, err := u.courseRepo.IsEnrolled(assignment.Lesson.Module.CourseID, studentID)
+	if err != nil {
+		return nil, err
+	}
+	if !enrolled {
+		return nil, domain.ErrForbidden
+	}
+
+	return u.submissionRepo.GetByAssignment(assignmentID, studentID)
+}

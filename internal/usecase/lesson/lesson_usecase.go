@@ -120,3 +120,27 @@ func (u *LessonUsecase) GetByModule(moduleID uuid.UUID, userID uuid.UUID, role d
 
 	return u.lessonRepo.GetByModule(moduleID)
 }
+
+func (u *LessonUsecase) GetByID(id uuid.UUID, userID uuid.UUID, role domain.UserRole) (*domain.Lesson, error) {
+	lesson, err := u.lessonRepo.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	// Check permissions
+	if role == domain.RoleStudent {
+		enrolled, err := u.courseRepo.IsEnrolled(lesson.Module.CourseID, userID)
+		if err != nil {
+			return nil, err
+		}
+		if !enrolled {
+			return nil, domain.ErrForbidden
+		}
+	} else if role == domain.RoleTeacher {
+		if lesson.Module.Course.TeacherID != userID {
+			return nil, domain.ErrForbidden
+		}
+	}
+
+	return lesson, nil
+}

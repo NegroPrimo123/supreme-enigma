@@ -132,3 +132,31 @@ func (h *LessonHandler) GetLessons(c echo.Context) error {
 
 	return c.JSON(http.StatusOK, lessons)
 }
+
+func (h *LessonHandler) GetLesson(c echo.Context) error {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid lesson id"})
+	}
+
+	userID, ok := c.Get("user_id").(uuid.UUID)
+	if !ok {
+		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+	}
+	role := domain.UserRole(c.Get("role").(string))
+
+	lesson, err := h.lessonUsecase.GetByID(id, userID, role)
+	if err != nil {
+		switch err {
+		case domain.ErrLessonNotFound:
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "lesson not found"})
+		case domain.ErrForbidden:
+			return c.JSON(http.StatusForbidden, map[string]string{"error": "access denied"})
+		default:
+			h.logger.Errorf("Failed to get lesson: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to get lesson"})
+		}
+	}
+
+	return c.JSON(http.StatusOK, lesson)
+}

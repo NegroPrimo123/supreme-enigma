@@ -32,6 +32,7 @@ type ModuleUsecase interface {
 	Update(id uuid.UUID, req *UpdateModuleRequest, teacherID uuid.UUID) (*Module, error)
 	Delete(id uuid.UUID, teacherID uuid.UUID) error
 	GetByCourse(courseID uuid.UUID, userID uuid.UUID, role UserRole) ([]*Module, error)
+	GetByID(id uuid.UUID, userID uuid.UUID, role UserRole) (*Module, error)
 }
 
 type CreateModuleRequest struct {

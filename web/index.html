@@ -2,10 +2,10 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Code Learning Platform - Learn Programming</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>CodeLearning - Платформа для обучения программированию</title>
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/dracula.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
@@ -15,152 +15,189 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/go/go.min.js"></script>
 </head>
 <body>
-    <div class="container">
-        <!-- Header -->
-        <header class="header">
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
             <div class="logo">
-                <span class="logo-icon">💻</span>
-                <span class="logo-text">Code Learning Platform</span>
+                <div class="logo-icon">💻</div>
+                <div class="logo-text">
+                    <span class="logo-title">CodeLearning</span>
+                    <span class="logo-subtitle">Платформа для обучения программированию</span>
+                </div>
             </div>
-            <div class="auth-buttons" id="authButtons">
-                <button class="btn btn-outline" onclick="showLoginForm()">Вход</button>
-                <button class="btn btn-primary" onclick="showRegisterForm()">Регистрация</button>
+            <div class="auth-section" id="authSection">
+                <div class="auth-buttons" id="authButtons">
+                    <button class="btn btn-outline" onclick="showLoginForm()">Вход</button>
+                    <button class="btn btn-primary" onclick="showRegisterForm()">Регистрация</button>
+                </div>
+                <div class="user-profile" id="userProfile" style="display: none;">
+                    <div class="user-avatar" id="userAvatar">👤</div>
+                    <div class="user-info-dropdown">
+                        <div class="user-name" id="userName"></div>
+                        <div class="user-role-badge" id="userRoleBadge"></div>
+                        <button class="btn-logout" onclick="logout()">Выйти</button>
+                    </div>
+                </div>
             </div>
-            <div class="user-info" id="userInfo" style="display: none;">
-                <span class="user-name" id="userName"></span>
-                <span class="user-role" id="userRole"></span>
-                <button class="btn btn-sm btn-outline" onclick="logout()">Выйти</button>
-            </div>
-        </header>
+        </div>
+    </header>
 
-        <!-- Main Content -->
-        <main class="main">
-            <!-- Auth Forms -->
-            <div id="authForms" class="auth-forms">
-                <div id="loginForm" class="form-card" style="display: none;">
-                    <h2>🔐 Вход в систему</h2>
-                    <form onsubmit="login(event)">
-                        <div class="form-group">
-                            <label>Email</label>
-                            <input type="email" id="loginEmail" required placeholder="teacher@example.com">
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Auth Forms -->
+        <div id="authContainer" class="auth-container">
+            <div class="auth-card" id="loginCard">
+                <div class="auth-header">
+                    <div class="auth-icon">🔐</div>
+                    <h2>Добро пожаловать!</h2>
+                    <p>Войдите в свой аккаунт</p>
+                </div>
+                <form onsubmit="login(event)">
+                    <div class="input-group">
+                        <label>Email</label>
+                        <input type="email" id="loginEmail" placeholder="example@mail.com" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Пароль</label>
+                        <input type="password" id="loginPassword" placeholder="••••••••" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">Войти</button>
+                </form>
+                <div class="auth-footer">
+                    Нет аккаунта? <a href="#" onclick="showRegisterForm(); return false;">Зарегистрироваться</a>
+                </div>
+            </div>
+
+            <div class="auth-card" id="registerCard" style="display: none;">
+                <div class="auth-header">
+                    <div class="auth-icon">📝</div>
+                    <h2>Создать аккаунт</h2>
+                    <p>Присоединяйтесь к сообществу</p>
+                </div>
+                <form onsubmit="register(event)">
+                    <div class="input-group">
+                        <label>Email</label>
+                        <input type="email" id="regEmail" placeholder="example@mail.com" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Полное имя</label>
+                        <input type="text" id="regFullName" placeholder="Иван Иванов" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Пароль (мин. 8 символов)</label>
+                        <input type="password" id="regPassword" placeholder="••••••••" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Кто вы?</label>
+                        <select id="regRole">
+                            <option value="student">🎓 Студент - хочу учиться</option>
+                            <option value="teacher">👨‍🏫 Преподаватель - хочу создавать курсы</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">Зарегистрироваться</button>
+                </form>
+                <div class="auth-footer">
+                    Уже есть аккаунт? <a href="#" onclick="showLoginForm(); return false;">Войти</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard -->
+        <div id="dashboardContainer" style="display: none;">
+            <!-- Teacher Dashboard -->
+            <div id="teacherView" style="display: none;">
+                <div class="dashboard-header">
+                    <div>
+                        <h1>Мои курсы</h1>
+                        <p>Здесь вы можете создавать и управлять своими курсами</p>
+                    </div>
+                    <button class="btn btn-primary btn-large" onclick="showCreateCourseForm()">
+                        <span>+</span> Создать курс
+                    </button>
+                </div>
+
+                <div id="createCoursePanel" class="create-panel" style="display: none;">
+                    <div class="panel-header">
+                        <h3>📚 Создание нового курса</h3>
+                        <button class="btn-close" onclick="hideCreateCourseForm()">✕</button>
+                    </div>
+                    <form onsubmit="createCourse(event)">
+                        <div class="input-group">
+                            <label>Название курса</label>
+                            <input type="text" id="courseTitle" placeholder="Например: Python для начинающих" required>
                         </div>
-                        <div class="form-group">
-                            <label>Пароль</label>
-                            <input type="password" id="loginPassword" required placeholder="password123">
+                        <div class="input-group">
+                            <label>Описание курса</label>
+                            <textarea id="courseDescription" rows="3" placeholder="Расскажите, чему научатся студенты..."></textarea>
                         </div>
-                        <button type="submit" class="btn btn-primary btn-block">Войти</button>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">Создать курс</button>
+                            <button type="button" class="btn btn-outline" onclick="hideCreateCourseForm()">Отмена</button>
+                        </div>
                     </form>
-                    <p class="form-footer">Нет аккаунта? <a href="#" onclick="showRegisterForm(); return false;">Зарегистрироваться</a></p>
                 </div>
 
-                <div id="registerForm" class="form-card" style="display: none;">
-                    <h2>📝 Регистрация</h2>
-                    <form onsubmit="register(event)">
-                        <div class="form-group">
-                            <label>Email</label>
-                            <input type="email" id="regEmail" required>
+                <div class="courses-grid" id="teacherCoursesGrid"></div>
+            </div>
+
+            <!-- Student Dashboard -->
+            <div id="studentView" style="display: none;">
+                <div class="dashboard-header">
+                    <div>
+                        <h1>Мои курсы</h1>
+                        <p>Продолжайте обучение</p>
+                    </div>
+                    <button class="btn btn-primary btn-large" onclick="showJoinCourseForm()">
+                        <span>+</span> Присоединиться
+                    </button>
+                </div>
+
+                <div id="joinCoursePanel" class="create-panel" style="display: none;">
+                    <div class="panel-header">
+                        <h3>🔑 Присоединение к курсу</h3>
+                        <button class="btn-close" onclick="hideJoinCourseForm()">✕</button>
+                    </div>
+                    <form onsubmit="joinCourse(event)">
+                        <div class="input-group">
+                            <label>Код курса</label>
+                            <input type="text" id="courseCode" placeholder="Введите код, который дал преподаватель" required>
                         </div>
-                        <div class="form-group">
-                            <label>Пароль (мин. 8 символов)</label>
-                            <input type="password" id="regPassword" required minlength="8">
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">Присоединиться</button>
+                            <button type="button" class="btn btn-outline" onclick="hideJoinCourseForm()">Отмена</button>
                         </div>
-                        <div class="form-group">
-                            <label>Полное имя</label>
-                            <input type="text" id="regFullName" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Роль</label>
-                            <select id="regRole">
-                                <option value="student">🎓 Студент</option>
-                                <option value="teacher">👨‍🏫 Преподаватель</option>
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-block">Зарегистрироваться</button>
                     </form>
-                    <p class="form-footer">Уже есть аккаунт? <a href="#" onclick="showLoginForm(); return false;">Войти</a></p>
                 </div>
+
+                <div class="courses-grid" id="studentCoursesGrid"></div>
             </div>
-
-            <!-- Dashboard -->
-            <div id="dashboard" style="display: none;">
-                <!-- Teacher Dashboard -->
-                <div id="teacherDashboard" style="display: none;">
-                    <div class="dashboard-header">
-                        <h1>📚 Мои курсы</h1>
-                        <button class="btn btn-primary" onclick="showCreateCourseForm()">➕ Создать курс</button>
-                    </div>
-
-                    <div id="createCourseForm" class="form-card" style="display: none;">
-                        <h3>Создание нового курса</h3>
-                        <form onsubmit="createCourse(event)">
-                            <div class="form-group">
-                                <label>Название курса</label>
-                                <input type="text" id="courseTitle" required>
-                            </div>
-                            <div class="form-group">
-                                <label>Описание</label>
-                                <textarea id="courseDescription" rows="3"></textarea>
-                            </div>
-                            <div class="form-actions">
-                                <button type="submit" class="btn btn-primary">Создать</button>
-                                <button type="button" class="btn btn-outline" onclick="hideCreateCourseForm()">Отмена</button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <div class="courses-grid" id="teacherCourses"></div>
-                </div>
-
-                <!-- Student Dashboard -->
-                <div id="studentDashboard" style="display: none;">
-                    <div class="dashboard-header">
-                        <h1>📖 Мои курсы</h1>
-                        <button class="btn btn-primary" onclick="showJoinCourseForm()">➕ Присоединиться</button>
-                    </div>
-
-                    <div id="joinCourseForm" class="form-card" style="display: none;">
-                        <h3>Присоединение к курсу</h3>
-                        <form onsubmit="joinCourse(event)">
-                            <div class="form-group">
-                                <label>Код курса</label>
-                                <input type="text" id="courseCode" required placeholder="Введите код курса">
-                            </div>
-                            <div class="form-actions">
-                                <button type="submit" class="btn btn-primary">Присоединиться</button>
-                                <button type="button" class="btn btn-outline" onclick="hideJoinCourseForm()">Отмена</button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <div class="courses-grid" id="studentCourses"></div>
-                </div>
-            </div>
-        </main>
+        </div>
     </div>
 
     <!-- Course Management Modal -->
-    <div id="courseModal" class="modal" style="display: none;">
+    <div id="courseModal" class="modal">
         <div class="modal-content modal-large">
             <div class="modal-header">
                 <h2 id="modalTitle"></h2>
-                <span class="close" onclick="closeModal()">&times;</span>
+                <button class="modal-close" onclick="closeModal()">✕</button>
             </div>
             <div class="modal-body" id="modalBody"></div>
         </div>
     </div>
 
-    <!-- Coding Assignment Modal -->
-    <div id="codingModal" class="modal" style="display: none;">
+    <!-- Coding Interface Modal -->
+    <div id="codingModal" class="modal">
         <div class="modal-content modal-xl">
             <div class="modal-header">
                 <h2 id="codingTitle"></h2>
-                <span class="close" onclick="closeCodingModal()">&times;</span>
+                <button class="modal-close" onclick="closeCodingModal()">✕</button>
             </div>
-            <div class="modal-body">
-                <div id="codingContent"></div>
-            </div>
+            <div class="modal-body" id="codingBody"></div>
         </div>
     </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
 
     <script src="app.js"></script>
 </body>

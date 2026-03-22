@@ -187,3 +187,31 @@ func (h *AssignmentHandler) AddFile(c echo.Context) error {
 
 	return c.JSON(http.StatusCreated, file)
 }
+
+func (h *AssignmentHandler) GetAssignmentsByLesson(c echo.Context) error {
+	lessonID, err := uuid.Parse(c.Param("lesson_id"))
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid lesson id"})
+	}
+
+	userID, ok := c.Get("user_id").(uuid.UUID)
+	if !ok {
+		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+	}
+	role := domain.UserRole(c.Get("role").(string))
+
+	assignments, err := h.assignmentUsecase.GetByLesson(lessonID, userID, role)
+	if err != nil {
+		switch err {
+		case domain.ErrLessonNotFound:
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "lesson not found"})
+		case domain.ErrForbidden:
+			return c.JSON(http.StatusForbidden, map[string]string{"error": "access denied"})
+		default:
+			h.logger.Errorf("Failed to get assignments: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to get assignments"})
+		}
+	}
+
+	return c.JSON(http.StatusOK, assignments)
+}

@@ -196,3 +196,28 @@ func (h *SubmissionHandler) RunTests(c echo.Context) error {
 
 	return c.JSON(http.StatusOK, result)
 }
+
+func (h *SubmissionHandler) GetMySubmissionsForAssignment(c echo.Context) error {
+	assignmentID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid assignment id"})
+	}
+
+	studentID, ok := c.Get("user_id").(uuid.UUID)
+	if !ok {
+		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+	}
+	role := domain.UserRole(c.Get("role").(string))
+
+	if role != domain.RoleStudent {
+		return c.JSON(http.StatusForbidden, map[string]string{"error": "student access required"})
+	}
+
+	submissions, err := h.submissionUsecase.GetStudentSubmissionsForAssignment(assignmentID, studentID)
+	if err != nil {
+		h.logger.Errorf("Failed to get submissions: %v", err)
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to get submissions"})
+	}
+
+	return c.JSON(http.StatusOK, submissions)
+}

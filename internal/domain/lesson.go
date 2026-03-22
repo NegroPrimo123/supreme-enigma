@@ -33,6 +33,7 @@ type LessonUsecase interface {
 	Update(id uuid.UUID, req *UpdateLessonRequest, teacherID uuid.UUID) (*Lesson, error)
 	Delete(id uuid.UUID, teacherID uuid.UUID) error
 	GetByModule(moduleID uuid.UUID, userID uuid.UUID, role UserRole) ([]*Lesson, error)
+	GetByID(id uuid.UUID, userID uuid.UUID, role UserRole) (*Lesson, error)
 }
 
 type CreateLessonRequest struct {

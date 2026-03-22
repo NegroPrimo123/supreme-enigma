@@ -132,3 +132,31 @@ func (h *ModuleHandler) GetModules(c echo.Context) error {
 
 	return c.JSON(http.StatusOK, modules)
 }
+
+func (h *ModuleHandler) GetModule(c echo.Context) error {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid module id"})
+	}
+
+	userID, ok := c.Get("user_id").(uuid.UUID)
+	if !ok {
+		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+	}
+	role := domain.UserRole(c.Get("role").(string))
+
+	module, err := h.moduleUsecase.GetByID(id, userID, role)
+	if err != nil {
+		switch err {
+		case domain.ErrModuleNotFound:
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "module not found"})
+		case domain.ErrForbidden:
+			return c.JSON(http.StatusForbidden, map[string]string{"error": "access denied"})
+		default:
+			h.logger.Errorf("Failed to get module: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to get module"})
+		}
+	}
+
+	return c.JSON(http.StatusOK, module)
+}
