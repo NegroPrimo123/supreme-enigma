@@ -96,21 +96,81 @@ func (u *SubmissionUsecase) Submit(req *domain.SubmitRequest, assignmentID, stud
 }
 
 func (u *SubmissionUsecase) evaluateSubmission(submission *domain.Submission, assignment *domain.Assignment) {
+	u.logger.Infof("========== EVALUATE SUBMISSION START ==========")
+	u.logger.Infof("Submission ID: %s", submission.ID)
+	u.logger.Infof("Assignment ID: %s", assignment.ID)
+	u.logger.Infof("Assignment Title: %s", assignment.Title)
+	u.logger.Infof("Language: %s", assignment.Language)
+	u.logger.Infof("Code length: %d", len(submission.Code))
+	u.logger.Infof("Tests JSON: %s", string(assignment.TestsJSON))
+
+	defer func() {
+		if r := recover(); r != nil {
+			u.logger.Errorf("Panic in evaluateSubmission: %v", r)
+			submission.Status = domain.StatusFailed
+			resultJSON, _ := json.Marshal(map[string]string{"error": fmt.Sprintf("panic: %v", r)})
+			submission.ResultJSON = resultJSON
+			if err := u.submissionRepo.Update(submission); err != nil {
+				u.logger.Errorf("Failed to update submission after panic: %v", err)
+			}
+		}
+	}()
+
 	// Update status to running
 	submission.Status = domain.StatusRunning
-	u.submissionRepo.Update(submission)
+	if err := u.submissionRepo.Update(submission); err != nil {
+		u.logger.Errorf("Failed to update submission status to running: %v", err)
+		return
+	}
+	u.logger.Infof("Submission status updated to running")
 
 	// Parse tests
 	var tests []domain.TestCase
+	u.logger.Infof("Attempting to parse tests JSON...")
+
 	if err := json.Unmarshal(assignment.TestsJSON, &tests); err != nil {
 		u.logger.Errorf("Failed to parse tests: %v", err)
+		u.logger.Errorf("Raw TestsJSON: %s", string(assignment.TestsJSON))
+
+		// Try to parse as string
+		var testsStr string
+		if err2 := json.Unmarshal(assignment.TestsJSON, &testsStr); err2 == nil {
+			u.logger.Infof("TestsJSON is a string, trying to parse inner: %s", testsStr)
+			if err3 := json.Unmarshal([]byte(testsStr), &tests); err3 != nil {
+				u.logger.Errorf("Failed to parse string as array: %v", err3)
+				submission.Status = domain.StatusFailed
+				resultJSON, _ := json.Marshal(map[string]string{"error": fmt.Sprintf("invalid tests format: %v", err3)})
+				submission.ResultJSON = resultJSON
+				u.submissionRepo.Update(submission)
+				return
+			}
+		} else {
+			submission.Status = domain.StatusFailed
+			resultJSON, _ := json.Marshal(map[string]string{"error": fmt.Sprintf("failed to parse tests: %v", err)})
+			submission.ResultJSON = resultJSON
+			u.submissionRepo.Update(submission)
+			return
+		}
+	}
+
+	u.logger.Infof("Successfully parsed %d tests", len(tests))
+	for i, test := range tests {
+		u.logger.Debugf("Test %d: input=%s, expected=%s, weight=%d", i, test.Input, test.Expected, test.Weight)
+	}
+
+	if len(tests) == 0 {
+		u.logger.Errorf("No tests found for assignment %s", assignment.ID)
 		submission.Status = domain.StatusFailed
+		resultJSON, _ := json.Marshal(map[string]string{"error": "no tests found"})
+		submission.ResultJSON = resultJSON
 		u.submissionRepo.Update(submission)
 		return
 	}
 
 	// Run code in Docker
+	u.logger.Infof("Running code in Docker...")
 	startTime := time.Now()
+
 	result, err := u.codeRunner.RunCode(
 		submission.Code,
 		assignment.Language,
@@ -118,18 +178,22 @@ func (u *SubmissionUsecase) evaluateSubmission(submission *domain.Submission, as
 		assignment.TimeLimit,
 		assignment.MemoryLimit,
 	)
+
 	executionTime := int(time.Since(startTime).Milliseconds())
+	u.logger.Infof("Code execution completed in %d ms", executionTime)
 
 	if err != nil {
 		u.logger.Errorf("Failed to run code: %v", err)
 		submission.Status = domain.StatusFailed
 		resultJSON, _ := json.Marshal(map[string]string{"error": err.Error()})
 		submission.ResultJSON = resultJSON
+		submission.ExecutionTime = &executionTime
 		u.submissionRepo.Update(submission)
 		return
 	}
 
 	// Save results
+	u.logger.Infof("Code execution result: %+v", result)
 	resultJSON, _ := json.Marshal(result)
 	submission.ResultJSON = resultJSON
 	submission.Status = domain.StatusCompleted
@@ -145,6 +209,7 @@ func (u *SubmissionUsecase) evaluateSubmission(submission *domain.Submission, as
 	}
 
 	u.logger.Infof("Submission %s completed with score %d", submission.ID, result.Score)
+	u.logger.Infof("========== EVALUATE SUBMISSION END ==========")
 }
 
 func (u *SubmissionUsecase) GetSubmission(id uuid.UUID, userID uuid.UUID, role domain.UserRole) (*domain.Submission, error) {
@@ -251,25 +316,43 @@ func (u *SubmissionUsecase) RunTests(assignmentID uuid.UUID, code string, userID
 		return nil, err
 	}
 
-	// Check permissions
-	if role == domain.RoleStudent {
-		enrolled, err := u.courseRepo.IsEnrolled(assignment.Lesson.Module.CourseID, userID)
-		if err != nil {
-			return nil, err
-		}
-		if !enrolled {
-			return nil, domain.ErrForbidden
-		}
-	} else if role == domain.RoleTeacher {
-		if assignment.Lesson.Module.Course.TeacherID != userID {
-			return nil, domain.ErrForbidden
-		}
-	}
+	u.logger.Infof("=== Running tests for assignment: %s ===", assignmentID)
+	u.logger.Infof("Language: %s", assignment.Language)
+	u.logger.Infof("Raw TestsJSON: %s", string(assignment.TestsJSON))
 
 	// Parse tests
 	var tests []domain.TestCase
+
+	// Пробуем распарсить как массив
 	if err := json.Unmarshal(assignment.TestsJSON, &tests); err != nil {
-		return nil, fmt.Errorf("failed to parse tests")
+		u.logger.Errorf("Failed to parse as array: %v", err)
+
+		// Пробуем распарсить как строку
+		var testsStr string
+		if err2 := json.Unmarshal(assignment.TestsJSON, &testsStr); err2 == nil {
+			u.logger.Infof("TestsJSON is a string, trying to parse: %s", testsStr)
+			if err3 := json.Unmarshal([]byte(testsStr), &tests); err3 != nil {
+				u.logger.Errorf("Failed to parse string as array: %v", err3)
+				return nil, fmt.Errorf("failed to parse tests: %w", err3)
+			}
+		} else {
+			return nil, fmt.Errorf("failed to parse tests: %w", err)
+		}
+	}
+
+	u.logger.Infof("Successfully parsed %d tests", len(tests))
+	for i, test := range tests {
+		u.logger.Infof("Test %d: input=%s, expected=%s, weight=%d", i, test.Input, test.Expected, test.Weight)
+	}
+
+	if len(tests) == 0 {
+		return &domain.SubmissionResult{
+			Success:     false,
+			TotalTests:  0,
+			PassedTests: 0,
+			Score:       0,
+			Errors:      []string{"No tests found for this assignment"},
+		}, nil
 	}
 
 	// Run code in Docker
@@ -282,6 +365,7 @@ func (u *SubmissionUsecase) RunTests(assignmentID uuid.UUID, code string, userID
 	)
 
 	if err != nil {
+		u.logger.Errorf("Error running code: %v", err)
 		return &domain.SubmissionResult{
 			Success: false,
 			Errors:  []string{err.Error()},

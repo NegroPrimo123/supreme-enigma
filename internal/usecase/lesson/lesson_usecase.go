@@ -76,8 +76,8 @@ func (u *LessonUsecase) Update(id uuid.UUID, req *domain.UpdateLessonRequest, te
 	if req.ContentType != "" {
 		lesson.ContentType = req.ContentType
 	}
-	if req.OrderIndex != 0 {
-		lesson.OrderIndex = req.OrderIndex
+	if req.OrderIndex != nil {
+		lesson.OrderIndex = *req.OrderIndex
 	}
 
 	if err := u.lessonRepo.Update(lesson); err != nil {

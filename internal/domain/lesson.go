@@ -46,5 +46,5 @@ type UpdateLessonRequest struct {
 	Title       string `json:"title" validate:"omitempty,min=3,max=255"`
 	ContentText string `json:"content_text"`
 	ContentType string `json:"content_type" validate:"omitempty,oneof=text video pdf"`
-	OrderIndex  int    `json:"order_index" validate:"min=0"`
+	OrderIndex  *int   `json:"order_index" validate:"omitempty,min=0"`
 }

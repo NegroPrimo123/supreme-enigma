@@ -65,3 +65,12 @@ func (r *UserRepository) Delete(id uuid.UUID) error {
 	}
 	return nil
 }
+
+func (r *UserRepository) ExistsByID(id uuid.UUID) (bool, error) {
+	var count int64
+	result := r.db.Model(&domain.User{}).Where("id = ? AND deleted_at IS NULL", id).Count(&count)
+	if result.Error != nil {
+		return false, fmt.Errorf("failed to check user existence: %w", result.Error)
+	}
+	return count > 0, nil
+}

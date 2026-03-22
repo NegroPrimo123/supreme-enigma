@@ -13,6 +13,7 @@ const (
 	Python     Language = "python"
 	Java       Language = "java"
 	JavaScript Language = "javascript"
+	Go         Language = "go"
 )
 
 type TestCase struct {
@@ -70,7 +71,7 @@ type AssignmentUsecase interface {
 type CreateAssignmentRequest struct {
 	Title       string          `json:"title" validate:"required,min=3,max=255"`
 	Description string          `json:"description" validate:"required"`
-	Language    string          `json:"language" validate:"required,oneof=python java javascript"`
+	Language    string          `json:"language" validate:"required,oneof=python java javascript go"`
 	TestsJSON   json.RawMessage `json:"tests_json" validate:"required"`
 	MaxScore    int             `json:"max_score" validate:"min=1,max=1000"`
 	TimeLimit   int             `json:"time_limit" validate:"min=1,max=60"`
@@ -80,7 +81,7 @@ type CreateAssignmentRequest struct {
 type UpdateAssignmentRequest struct {
 	Title       string          `json:"title" validate:"omitempty,min=3,max=255"`
 	Description string          `json:"description"`
-	Language    string          `json:"language" validate:"omitempty,oneof=python java javascript"`
+	Language    string          `json:"language" validate:"omitempty,oneof=python java javascript go"`
 	TestsJSON   json.RawMessage `json:"tests_json"`
 	MaxScore    int             `json:"max_score" validate:"omitempty,min=1,max=1000"`
 	TimeLimit   int             `json:"time_limit" validate:"omitempty,min=1,max=60"`

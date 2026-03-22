@@ -32,7 +32,13 @@ func (h *AssignmentHandler) CreateAssignment(c echo.Context) error {
 	}
 
 	if err := c.Bind(&req); err != nil {
+		h.logger.Errorf("Failed to bind request: %v", err)
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+	}
+
+	// Валидация
+	if err := h.validator.Struct(req); err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 	}
 
 	lessonID, err := uuid.Parse(req.LessonID)
@@ -40,9 +46,23 @@ func (h *AssignmentHandler) CreateAssignment(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid lesson_id"})
 	}
 
-	teacherID := c.Get("user_id").(uuid.UUID)
+	teacherID, ok := c.Get("user_id").(uuid.UUID)
+	if !ok {
+		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+	}
 
-	assignment, err := h.assignmentUsecase.Create(&req.CreateAssignmentRequest, lessonID, teacherID)
+	// Создаем DTO для usecase
+	createReq := &domain.CreateAssignmentRequest{
+		Title:       req.Title,
+		Description: req.Description,
+		Language:    req.Language,
+		TestsJSON:   req.TestsJSON,
+		MaxScore:    req.MaxScore,
+		TimeLimit:   req.TimeLimit,
+		MemoryLimit: req.MemoryLimit,
+	}
+
+	assignment, err := h.assignmentUsecase.Create(createReq, lessonID, teacherID)
 	if err != nil {
 		switch err {
 		case domain.ErrLessonNotFound:

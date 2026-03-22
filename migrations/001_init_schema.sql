@@ -66,7 +66,7 @@ CREATE TABLE assignments (
     lesson_id UUID NOT NULL REFERENCES lessons(id),
     title VARCHAR(255) NOT NULL,
     description TEXT NOT NULL,
-    language VARCHAR(50) NOT NULL CHECK (language IN ('python', 'java', 'javascript')),
+    language VARCHAR(50) NOT NULL CHECK (language IN ('python', 'java', 'javascript', 'go')),
     tests_json JSONB NOT NULL,
     max_score INTEGER DEFAULT 100,
     time_limit INTEGER DEFAULT 5, -- в секундах
@@ -96,7 +96,8 @@ CREATE TABLE submissions (
     score INTEGER,
     execution_time INTEGER,
     memory_used INTEGER,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP  
 );
 
 -- Таблица логов защиты от списывания

@@ -81,27 +81,27 @@ func SetupRoutes(e *echo.Echo, db *database.Database, redis *database.RedisClien
 	lessonHandler := handlers.NewLessonHandler(lessonUsecase, log)
 	assignmentHandler := handlers.NewAssignmentHandler(assignmentUsecase, log)
 
-	// Module routes (teacher only)
+	// Module routes (teacher only) - FIXED: removed trailing slash
 	modules := protected.Group("/modules")
-	modules.POST("/", moduleHandler.CreateModule, authMiddleware.RequireTeacher)
+	modules.POST("", moduleHandler.CreateModule, authMiddleware.RequireTeacher)
 	modules.PUT("/:id", moduleHandler.UpdateModule, authMiddleware.RequireTeacher)
 	modules.DELETE("/:id", moduleHandler.DeleteModule, authMiddleware.RequireTeacher)
 
-	// Lesson routes
+	// Lesson routes - FIXED: removed trailing slash
 	lessons := protected.Group("/lessons")
-	lessons.POST("/", lessonHandler.CreateLesson, authMiddleware.RequireTeacher)
+	lessons.POST("", lessonHandler.CreateLesson, authMiddleware.RequireTeacher)
 	lessons.PUT("/:id", lessonHandler.UpdateLesson, authMiddleware.RequireTeacher)
 	lessons.DELETE("/:id", lessonHandler.DeleteLesson, authMiddleware.RequireTeacher)
 
-	// Assignment routes
+	// Assignment routes - FIXED: removed trailing slash
 	assignments := protected.Group("/assignments")
-	assignments.POST("/", assignmentHandler.CreateAssignment, authMiddleware.RequireTeacher)
+	assignments.POST("", assignmentHandler.CreateAssignment, authMiddleware.RequireTeacher)
 	assignments.GET("/:id", assignmentHandler.GetAssignment)
 	assignments.PUT("/:id", assignmentHandler.UpdateAssignment, authMiddleware.RequireTeacher)
 	assignments.DELETE("/:id", assignmentHandler.DeleteAssignment, authMiddleware.RequireTeacher)
 	assignments.POST("/:id/files", assignmentHandler.AddFile, authMiddleware.RequireTeacher)
 
-	// Public routes for getting content
+	// Public routes for getting content (with authentication)
 	api.GET("/courses/:course_id/modules", moduleHandler.GetModules, authMiddleware.Authenticate)
 	api.GET("/modules/:module_id/lessons", lessonHandler.GetLessons, authMiddleware.Authenticate)
 
@@ -111,7 +111,7 @@ func SetupRoutes(e *echo.Echo, db *database.Database, redis *database.RedisClien
 	gradeRepo := postgres.NewGradeRepository(db.GormDB)
 
 	// Initialize Docker runner
-	codeRunner, err := docker.NewCodeRunner()
+	codeRunner, err := docker.NewCodeRunner(log)
 	if err != nil {
 		log.Fatalf("Failed to create code runner: %v", err)
 	}
@@ -134,12 +134,12 @@ func SetupRoutes(e *echo.Echo, db *database.Database, redis *database.RedisClien
 	submissions.GET("/:id", submissionHandler.GetSubmission)
 	submissions.POST("/:id/grade", submissionHandler.GradeSubmission, authMiddleware.RequireTeacher)
 
-	// Assignment routes (дополнительные)
+	// Assignment routes (additional)
 	assignments.POST("/:id/submit", submissionHandler.SubmitAssignment, authMiddleware.RequireStudent)
 	assignments.POST("/:id/run-tests", submissionHandler.RunTests)
 	assignments.GET("/:id/submissions", submissionHandler.GetAssignmentSubmissions, authMiddleware.RequireTeacher)
 
-	// Student assignment list (используем существующую группу studentGroup)
+	// Student assignment list
 	studentGroup.GET("/assignments", submissionHandler.GetMySubmissions, authMiddleware.RequireStudent)
 
 	// Health check

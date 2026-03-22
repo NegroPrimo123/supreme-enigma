@@ -91,11 +91,10 @@ func (r *RateLimiter) allowMemory(key string) bool {
 		}
 	}
 
-	if len(valid) >= r.limit {
+	valid = append(valid, now)
+	if len(valid) > r.limit {
 		return false
 	}
-
-	valid = append(valid, now)
 	r.requests[key] = valid
 	return true
 }

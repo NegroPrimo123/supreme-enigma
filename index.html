@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Learning Platform - API Tester</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>Code Learning Platform API Tester</h1>
+        <div id="user-info" class="user-info"></div>
+    </header>
+
+    <div class="auth-panel">
+        <div class="auth-forms">
+            <div class="form-card">
+                <h3>Login</h3>
+                <form id="login-form">
+                    <input type="email" id="login-email" placeholder="Email" required>
+                    <input type="password" id="login-password" placeholder="Password" required>
+                    <button type="submit">Login</button>
+                </form>
+            </div>
+            <div class="form-card">
+                <h3>Register</h3>
+                <form id="register-form">
+                    <input type="text" id="register-name" placeholder="Full Name" required>
+                    <input type="email" id="register-email" placeholder="Email" required>
+                    <input type="password" id="register-password" placeholder="Password" required>
+                    <select id="register-role" required>
+                        <option value="student">Student</option>
+                        <option value="teacher">Teacher</option>
+                    </select>
+                    <button type="submit">Register</button>
+                </form>
+            </div>
+        </div>
+        <button id="logout-btn" class="logout-btn" style="display: none;">Logout</button>
+    </div>
+
+    <div id="app" style="display: none;">
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="courses">Courses</button>
+            <button class="tab-btn" data-tab="modules">Modules</button>
+            <button class="tab-btn" data-tab="lessons">Lessons</button>
+            <button class="tab-btn" data-tab="assignments">Assignments</button>
+            <button class="tab-btn" data-tab="submissions">Submissions</button>
+            <button class="tab-btn" data-tab="notifications">Notifications</button>
+            <button class="tab-btn" data-tab="files">File Upload</button>
+        </div>
+
+        <!-- Courses Tab -->
+        <div id="courses-tab" class="tab-content active">
+            <h2>Courses</h2>
+            <div class="action-group">
+                <h3>Create Course (Teacher only)</h3>
+                <form id="create-course-form">
+                    <input type="text" id="course-title" placeholder="Title" required>
+                    <textarea id="course-desc" placeholder="Description"></textarea>
+                    <button type="submit">Create</button>
+                </form>
+                <div id="create-course-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>My Courses</h3>
+                <button id="my-courses-btn">Fetch My Courses</button>
+                <pre id="my-courses-result"></pre>
+            </div>
+            <div class="action-group">
+                <h3>Get Course by ID</h3>
+                <input type="text" id="get-course-id" placeholder="Course ID">
+                <button id="get-course-btn">Fetch</button>
+                <pre id="get-course-result"></pre>
+            </div>
+            <div class="action-group">
+                <h3>Update Course (Teacher)</h3>
+                <input type="text" id="update-course-id" placeholder="Course ID">
+                <input type="text" id="update-course-title" placeholder="New Title">
+                <textarea id="update-course-desc" placeholder="New Description"></textarea>
+                <button id="update-course-btn">Update</button>
+                <div id="update-course-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Delete Course (Teacher)</h3>
+                <input type="text" id="delete-course-id" placeholder="Course ID">
+                <button id="delete-course-btn">Delete</button>
+                <div id="delete-course-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Join Course with Code (Student)</h3>
+                <input type="text" id="join-course-code" placeholder="Course Code">
+                <button id="join-course-btn">Join</button>
+                <div id="join-course-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Get Enrolled Students (Teacher)</h3>
+                <input type="text" id="students-course-id" placeholder="Course ID">
+                <button id="students-btn">Fetch Students</button>
+                <pre id="students-result"></pre>
+            </div>
+        </div>
+
+        <!-- Modules Tab -->
+        <div id="modules-tab" class="tab-content">
+            <h2>Modules</h2>
+            <div class="action-group">
+                <h3>Create Module (Teacher)</h3>
+                <input type="text" id="module-course-id" placeholder="Course ID">
+                <input type="text" id="module-title" placeholder="Title" required>
+                <textarea id="module-desc" placeholder="Description"></textarea>
+                <input type="number" id="module-order" placeholder="Order Index">
+                <button id="create-module-btn">Create</button>
+                <div id="create-module-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Update Module (Teacher)</h3>
+                <input type="text" id="update-module-id" placeholder="Module ID">
+                <input type="text" id="update-module-title" placeholder="New Title">
+                <textarea id="update-module-desc" placeholder="New Description"></textarea>
+                <input type="number" id="update-module-order" placeholder="New Order">
+                <button id="update-module-btn">Update</button>
+                <div id="update-module-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Delete Module (Teacher)</h3>
+                <input type="text" id="delete-module-id" placeholder="Module ID">
+                <button id="delete-module-btn">Delete</button>
+                <div id="delete-module-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Get Modules by Course</h3>
+                <input type="text" id="list-modules-course-id" placeholder="Course ID">
+                <button id="list-modules-btn">Fetch</button>
+                <pre id="list-modules-result"></pre>
+            </div>
+        </div>
+
+        <!-- Lessons Tab -->
+        <div id="lessons-tab" class="tab-content">
+            <h2>Lessons</h2>
+            <div class="action-group">
+                <h3>Create Lesson (Teacher)</h3>
+                <input type="text" id="lesson-module-id" placeholder="Module ID" required>
+                <input type="text" id="lesson-title" placeholder="Title" required>
+                <textarea id="lesson-content" placeholder="Content"></textarea>
+                <select id="lesson-type">
+                    <option value="text">Text</option>
+                    <option value="video">Video</option>
+                    <option value="pdf">PDF</option>
+                </select>
+                <input type="number" id="lesson-order" placeholder="Order Index">
+                <button id="create-lesson-btn">Create</button>
+                <div id="create-lesson-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Update Lesson (Teacher)</h3>
+                <input type="text" id="update-lesson-id" placeholder="Lesson ID">
+                <input type="text" id="update-lesson-title" placeholder="New Title">
+                <textarea id="update-lesson-content" placeholder="New Content"></textarea>
+                <select id="update-lesson-type">
+                    <option value="">Keep same</option>
+                    <option value="text">Text</option>
+                    <option value="video">Video</option>
+                    <option value="pdf">PDF</option>
+                </select>
+                <input type="number" id="update-lesson-order" placeholder="New Order">
+                <button id="update-lesson-btn">Update</button>
+                <div id="update-lesson-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Delete Lesson (Teacher)</h3>
+                <input type="text" id="delete-lesson-id" placeholder="Lesson ID">
+                <button id="delete-lesson-btn">Delete</button>
+                <div id="delete-lesson-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Get Lessons by Module</h3>
+                <input type="text" id="list-lessons-module-id" placeholder="Module ID">
+                <button id="list-lessons-btn">Fetch</button>
+                <pre id="list-lessons-result"></pre>
+            </div>
+        </div>
+
+        <!-- Assignments Tab -->
+        <div id="assignments-tab" class="tab-content">
+            <h2>Assignments</h2>
+            <div class="action-group">
+                <h3>Create Assignment (Teacher)</h3>
+                <input type="text" id="assign-lesson-id" placeholder="Lesson ID" required>
+                <input type="text" id="assign-title" placeholder="Title" required>
+                <textarea id="assign-desc" placeholder="Description"></textarea>
+                <select id="assign-language">
+                    <option value="python">Python</option>
+                    <option value="java">Java</option>
+                    <option value="javascript">JavaScript</option>
+                </select>
+                <textarea id="assign-tests" placeholder='Tests JSON (e.g., [{"input":"2","expected":"4"}] )' required></textarea>
+                <input type="number" id="assign-max-score" placeholder="Max Score" value="100">
+                <input type="number" id="assign-time-limit" placeholder="Time Limit (sec)" value="5">
+                <input type="number" id="assign-memory-limit" placeholder="Memory Limit (MB)" value="256">
+                <button id="create-assignment-btn">Create</button>
+                <div id="create-assignment-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Get Assignment by ID</h3>
+                <input type="text" id="get-assignment-id" placeholder="Assignment ID">
+                <button id="get-assignment-btn">Fetch</button>
+                <pre id="get-assignment-result"></pre>
+            </div>
+            <div class="action-group">
+                <h3>Update Assignment (Teacher)</h3>
+                <input type="text" id="update-assignment-id" placeholder="Assignment ID">
+                <input type="text" id="update-assignment-title" placeholder="New Title">
+                <textarea id="update-assignment-desc" placeholder="New Description"></textarea>
+                <select id="update-assignment-language">
+                    <option value="">Keep same</option>
+                    <option value="python">Python</option>
+                    <option value="java">Java</option>
+                    <option value="javascript">JavaScript</option>
+                </select>
+                <textarea id="update-assignment-tests" placeholder="New Tests JSON"></textarea>
+                <input type="number" id="update-assignment-max-score" placeholder="New Max Score">
+                <input type="number" id="update-assignment-time-limit" placeholder="New Time Limit">
+                <input type="number" id="update-assignment-memory-limit" placeholder="New Memory Limit">
+                <button id="update-assignment-btn">Update</button>
+                <div id="update-assignment-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Delete Assignment (Teacher)</h3>
+                <input type="text" id="delete-assignment-id" placeholder="Assignment ID">
+                <button id="delete-assignment-btn">Delete</button>
+                <div id="delete-assignment-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Add File to Assignment (Teacher)</h3>
+                <input type="text" id="addfile-assignment-id" placeholder="Assignment ID">
+                <input type="text" id="addfile-name" placeholder="File Name">
+                <input type="url" id="addfile-url" placeholder="File URL">
+                <input type="text" id="addfile-type" placeholder="File Type (optional)">
+                <button id="addfile-btn">Add File</button>
+                <div id="addfile-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Run Tests (Authenticated)</h3>
+                <input type="text" id="runtests-assignment-id" placeholder="Assignment ID">
+                <textarea id="runtests-code" placeholder="Your code here" rows="5"></textarea>
+                <button id="runtests-btn">Run Tests</button>
+                <pre id="runtests-result"></pre>
+            </div>
+        </div>
+
+        <!-- Submissions Tab -->
+        <div id="submissions-tab" class="tab-content">
+            <h2>Submissions</h2>
+            <div class="action-group">
+                <h3>Submit Assignment (Student)</h3>
+                <input type="text" id="submit-assignment-id" placeholder="Assignment ID">
+                <textarea id="submit-code" placeholder="Your code" rows="5"></textarea>
+                <button id="submit-btn">Submit</button>
+                <div id="submit-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Get Submission by ID</h3>
+                <input type="text" id="get-submission-id" placeholder="Submission ID">
+                <button id="get-submission-btn">Fetch</button>
+                <pre id="get-submission-result"></pre>
+            </div>
+            <div class="action-group">
+                <h3>Get Assignment Submissions (Teacher)</h3>
+                <input type="text" id="assignment-submissions-id" placeholder="Assignment ID">
+                <button id="assignment-submissions-btn">Fetch</button>
+                <pre id="assignment-submissions-result"></pre>
+            </div>
+            <div class="action-group">
+                <h3>My Submissions (Student)</h3>
+                <button id="my-submissions-btn">Fetch My Submissions</button>
+                <pre id="my-submissions-result"></pre>
+            </div>
+            <div class="action-group">
+                <h3>Grade Submission (Teacher)</h3>
+                <input type="text" id="grade-submission-id" placeholder="Submission ID">
+                <input type="number" id="grade-value" placeholder="Grade (0-100)">
+                <input type="text" id="grade-comment" placeholder="Comment">
+                <button id="grade-btn">Grade</button>
+                <div id="grade-result"></div>
+            </div>
+        </div>
+
+        <!-- Notifications Tab -->
+        <div id="notifications-tab" class="tab-content">
+            <h2>Notifications</h2>
+            <div class="action-group">
+                <h3>Get Notifications</h3>
+                <input type="number" id="notif-limit" placeholder="Limit (default 50)">
+                <button id="get-notifications-btn">Fetch</button>
+                <pre id="notifications-result"></pre>
+            </div>
+            <div class="action-group">
+                <h3>Mark Notification as Read</h3>
+                <input type="text" id="mark-read-id" placeholder="Notification ID">
+                <button id="mark-read-btn">Mark as Read</button>
+                <div id="mark-read-result"></div>
+            </div>
+        </div>
+
+        <!-- File Upload Tab -->
+        <div id="files-tab" class="tab-content">
+            <h2>File Upload</h2>
+            <div class="action-group">
+                <h3>Upload File</h3>
+                <form id="upload-form" enctype="multipart/form-data">
+                    <input type="file" id="upload-file" required>
+                    <button type="submit">Upload</button>
+                </form>
+                <div id="upload-result"></div>
+            </div>
+            <div class="action-group">
+                <h3>Delete File</h3>
+                <input type="url" id="delete-file-url" placeholder="File URL">
+                <button id="delete-file-btn">Delete</button>
+                <div id="delete-file-result"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

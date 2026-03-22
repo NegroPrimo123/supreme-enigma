@@ -26,8 +26,8 @@ type Submission struct {
 	Status        SubmissionStatus `json:"status" gorm:"default:'pending'"`
 	ResultJSON    json.RawMessage  `json:"result_json,omitempty" gorm:"type:jsonb"`
 	Score         *int             `json:"score,omitempty"`
-	ExecutionTime *int             `json:"execution_time,omitempty"` // in milliseconds
-	MemoryUsed    *int             `json:"memory_used,omitempty"`    // in KB
+	ExecutionTime *int             `json:"execution_time,omitempty"`
+	MemoryUsed    *int             `json:"memory_used,omitempty"`
 	CreatedAt     time.Time        `json:"created_at" gorm:"column:created_at"`
 	UpdatedAt     time.Time        `json:"updated_at" gorm:"column:updated_at"`
 	Logs          []SubmissionLog  `json:"logs,omitempty" gorm:"foreignKey:SubmissionID"`
