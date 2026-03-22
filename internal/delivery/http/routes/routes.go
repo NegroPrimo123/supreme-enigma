@@ -1,12 +1,15 @@
 package routes
 
 import (
+	"time"
+
 	"github.com/labstack/echo/v4"
 
 	"code-learning-platform/internal/config"
 	"code-learning-platform/internal/delivery/http/handlers"
 	"code-learning-platform/internal/delivery/http/middleware"
 	"code-learning-platform/internal/pkg/database"
+	"code-learning-platform/internal/pkg/docker"
 	"code-learning-platform/internal/pkg/jwt"
 	"code-learning-platform/internal/pkg/logger"
 	"code-learning-platform/internal/repository/postgres"
@@ -15,6 +18,7 @@ import (
 	"code-learning-platform/internal/usecase/course"
 	"code-learning-platform/internal/usecase/lesson"
 	"code-learning-platform/internal/usecase/module"
+	"code-learning-platform/internal/usecase/submission"
 )
 
 func SetupRoutes(e *echo.Echo, db *database.Database, redis *database.RedisClient, cfg *config.Config, log *logger.Logger) {
@@ -59,8 +63,8 @@ func SetupRoutes(e *echo.Echo, db *database.Database, redis *database.RedisClien
 	courses.GET("/:id/students", courseHandler.GetEnrolledStudents, authMiddleware.RequireTeacher)
 
 	// Student specific routes
-	student := protected.Group("/student")
-	student.POST("/courses/:code/join", courseHandler.JoinCourse, authMiddleware.RequireStudent)
+	studentGroup := protected.Group("/student")
+	studentGroup.POST("/courses/:code/join", courseHandler.JoinCourse, authMiddleware.RequireStudent)
 
 	// Initialize new repositories
 	moduleRepo := postgres.NewModuleRepository(db.GormDB)
@@ -76,8 +80,6 @@ func SetupRoutes(e *echo.Echo, db *database.Database, redis *database.RedisClien
 	moduleHandler := handlers.NewModuleHandler(moduleUsecase, log)
 	lessonHandler := handlers.NewLessonHandler(lessonUsecase, log)
 	assignmentHandler := handlers.NewAssignmentHandler(assignmentUsecase, log)
-
-	// Добавьте новые маршруты в protected группе:
 
 	// Module routes (teacher only)
 	modules := protected.Group("/modules")
@@ -100,6 +102,51 @@ func SetupRoutes(e *echo.Echo, db *database.Database, redis *database.RedisClien
 	assignments.POST("/:id/files", assignmentHandler.AddFile, authMiddleware.RequireTeacher)
 
 	// Public routes for getting content
-	api.GET("/courses/:course_id/modules", moduleHandler.GetModules)
-	api.GET("/modules/:module_id/lessons", lessonHandler.GetLessons)
+	api.GET("/courses/:course_id/modules", moduleHandler.GetModules, authMiddleware.Authenticate)
+	api.GET("/modules/:module_id/lessons", lessonHandler.GetLessons, authMiddleware.Authenticate)
+
+	// Initialize submission components
+	submissionRepo := postgres.NewSubmissionRepository(db.GormDB)
+	submissionLogRepo := postgres.NewSubmissionLogRepository(db.GormDB)
+	gradeRepo := postgres.NewGradeRepository(db.GormDB)
+
+	// Initialize Docker runner
+	codeRunner, err := docker.NewCodeRunner()
+	if err != nil {
+		log.Fatalf("Failed to create code runner: %v", err)
+	}
+
+	submissionUsecase := submission.NewSubmissionUsecase(
+		submissionRepo,
+		submissionLogRepo,
+		gradeRepo,
+		assignmentRepo,
+		courseRepo,
+		codeRunner,
+		log,
+	)
+
+	submissionHandler := handlers.NewSubmissionHandler(submissionUsecase, log)
+
+	// Submission routes
+	submissions := protected.Group("/submissions")
+	submissions.GET("/my", submissionHandler.GetMySubmissions, authMiddleware.RequireStudent)
+	submissions.GET("/:id", submissionHandler.GetSubmission)
+	submissions.POST("/:id/grade", submissionHandler.GradeSubmission, authMiddleware.RequireTeacher)
+
+	// Assignment routes (дополнительные)
+	assignments.POST("/:id/submit", submissionHandler.SubmitAssignment, authMiddleware.RequireStudent)
+	assignments.POST("/:id/run-tests", submissionHandler.RunTests)
+	assignments.GET("/:id/submissions", submissionHandler.GetAssignmentSubmissions, authMiddleware.RequireTeacher)
+
+	// Student assignment list (используем существующую группу studentGroup)
+	studentGroup.GET("/assignments", submissionHandler.GetMySubmissions, authMiddleware.RequireStudent)
+
+	// Health check
+	api.GET("/health", func(c echo.Context) error {
+		return c.JSON(200, map[string]string{
+			"status":    "ok",
+			"timestamp": time.Now().UTC().Format(time.RFC3339),
+		})
+	})
 }

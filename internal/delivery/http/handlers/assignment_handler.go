@@ -26,23 +26,23 @@ func NewAssignmentHandler(assignmentUsecase domain.AssignmentUsecase, logger *lo
 }
 
 func (h *AssignmentHandler) CreateAssignment(c echo.Context) error {
-	lessonID, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid lesson id"})
+	var req struct {
+		domain.CreateAssignmentRequest
+		LessonID string `json:"lesson_id" validate:"required"`
 	}
 
-	var req domain.CreateAssignmentRequest
 	if err := c.Bind(&req); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 	}
 
-	if err := h.validator.Struct(req); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+	lessonID, err := uuid.Parse(req.LessonID)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid lesson_id"})
 	}
 
 	teacherID := c.Get("user_id").(uuid.UUID)
 
-	assignment, err := h.assignmentUsecase.Create(&req, lessonID, teacherID)
+	assignment, err := h.assignmentUsecase.Create(&req.CreateAssignmentRequest, lessonID, teacherID)
 	if err != nil {
 		switch err {
 		case domain.ErrLessonNotFound:

@@ -26,23 +26,23 @@ func NewModuleHandler(moduleUsecase domain.ModuleUsecase, logger *logger.Logger)
 }
 
 func (h *ModuleHandler) CreateModule(c echo.Context) error {
-	courseID, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid course id"})
+	var req struct {
+		domain.CreateModuleRequest
+		CourseID string `json:"course_id" validate:"required"`
 	}
 
-	var req domain.CreateModuleRequest
 	if err := c.Bind(&req); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 	}
 
-	if err := h.validator.Struct(req); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+	courseID, err := uuid.Parse(req.CourseID)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid course_id"})
 	}
 
 	teacherID := c.Get("user_id").(uuid.UUID)
 
-	module, err := h.moduleUsecase.Create(&req, courseID, teacherID)
+	module, err := h.moduleUsecase.Create(&req.CreateModuleRequest, courseID, teacherID)
 	if err != nil {
 		switch err {
 		case domain.ErrCourseNotFound:

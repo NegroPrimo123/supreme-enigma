@@ -26,23 +26,23 @@ func NewLessonHandler(lessonUsecase domain.LessonUsecase, logger *logger.Logger)
 }
 
 func (h *LessonHandler) CreateLesson(c echo.Context) error {
-	moduleID, err := uuid.Parse(c.Param("id"))
-	if err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid module id"})
+	var req struct {
+		domain.CreateLessonRequest
+		ModuleID string `json:"module_id" validate:"required"`
 	}
 
-	var req domain.CreateLessonRequest
 	if err := c.Bind(&req); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 	}
 
-	if err := h.validator.Struct(req); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+	moduleID, err := uuid.Parse(req.ModuleID)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid module_id"})
 	}
 
 	teacherID := c.Get("user_id").(uuid.UUID)
 
-	lesson, err := h.lessonUsecase.Create(&req, moduleID, teacherID)
+	lesson, err := h.lessonUsecase.Create(&req.CreateLessonRequest, moduleID, teacherID)
 	if err != nil {
 		switch err {
 		case domain.ErrModuleNotFound:
